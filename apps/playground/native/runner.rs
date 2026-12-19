@@ -152,7 +152,8 @@ fn is_gui(wasm: &[u8]) -> bool {
     Module::new(&engine, wasm).map(|m| m.exports().any(|e| e.name() == "almide_ui_event")).unwrap_or(false)
 }
 
-fn run_console(id: i64, wasm: &[u8], files: &HashMap<String, String>, stop: &AtomicBool, compile_ms: f64) -> (i64, Vec<u8>) {
+/// `timeout_ms` (from the playground; 0: none) ends a run that takes longer.
+fn run_console(id: i64, wasm: &[u8], files: &HashMap<String, String>, stop: &AtomicBool, compile_ms: f64, timeout_ms: i64) -> (i64, Vec<u8>) {
     let t0 = crate::sys::now_ms();
     let mut cfg = Config::default();
     cfg.consume_fuel(true);
@@ -183,7 +184,11 @@ fn run_console(id: i64, wasm: &[u8], files: &HashMap<String, String>, stop: &Ato
             Ok(TypedResumableCall::OutOfFuel(more)) => {
                 if stop.load(Ordering::Relaxed) {
                     flush_out(id);
-                    return (500, error_body("stopped", "stopped"));
+                    return (500, error_body("stopped", ""));
+                }
+                if timeout_ms > 0 && crate::sys::now_ms() - t0 > timeout_ms as f64 {
+                    flush_out(id);
+                    return (500, error_body("timeout", ""));
                 }
                 store.set_fuel(FUEL_SLICE).ok();
                 call = more.resume(&mut store);
@@ -201,12 +206,14 @@ fn run_console(id: i64, wasm: &[u8], files: &HashMap<String, String>, stop: &Ato
     }
 }
 
-pub fn runner_run(fp: i64, fl: i64, ep: i64, el: i64) -> i64 {
+/// `hang_ms` is not needed here: a GUI program runs each event on a fuel
+/// budget, so it cannot stop answering.
+pub fn runner_run(fp: i64, fl: i64, ep: i64, el: i64, timeout_ms: i64, _hang_ms: i64) -> i64 {
     let (files_json, entry) = (crate::sys::string(fp, fl), crate::sys::string(ep, el));
     let stop = Arc::new(AtomicBool::new(false));
     let stop2 = stop.clone();
     let id = spawn(move |id| {
-        let r = run_job(id, &files_json, &entry, &stop2);
+        let r = run_job(id, &files_json, &entry, &stop2, timeout_ms);
         if r.0 != 103 { log_end(r.0, &r.1) }
         r
     });
@@ -214,7 +221,7 @@ pub fn runner_run(fp: i64, fl: i64, ep: i64, el: i64) -> i64 {
     id
 }
 
-fn run_job(id: i64, files_json: &str, entry: &str, stop2: &Arc<AtomicBool>) -> (i64, Vec<u8>) {
+fn run_job(id: i64, files_json: &str, entry: &str, stop2: &Arc<AtomicBool>, timeout_ms: i64) -> (i64, Vec<u8>) {
     {
         let t0 = crate::sys::now_ms();
         let wasm = match cs::compile_project_to_wasm(files_json, entry) {
@@ -230,7 +237,7 @@ fn run_job(id: i64, files_json: &str, entry: &str, stop2: &Arc<AtomicBool>) -> (
             *PENDING.lock().unwrap() = Some((id, wasm, data, stdin));
             return (103, Vec::new());
         }
-        let r = run_console(id, &wasm, &files, stop2, compile_ms);
+        let r = run_console(id, &wasm, &files, stop2, compile_ms, timeout_ms);
         STOPS.lock().unwrap().get_or_insert_with(HashMap::new).remove(&id);
         r
     }
@@ -252,7 +259,7 @@ pub fn runner_stop(id: i64) {
     });
     if ended {
         flush_out(id);
-        post_result(id, 500, error_body("stopped", "stopped"));
+        post_result(id, 500, error_body("stopped", ""));
     }
 }
 
@@ -264,6 +271,7 @@ fn end_session(id: i64, end: End) {
     match end {
         End::Exit(code) => post_result(id, 200, format!("{{\"exitCode\":{code},\"compileMs\":0,\"runMs\":0}}").into_bytes()),
         End::Error(e) => post_result(id, 500, error_body("runtime", &e)),
+        End::OutOfFuel => post_result(id, 500, error_body("fuel", "")),
     }
 }
 

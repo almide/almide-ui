@@ -188,6 +188,10 @@ release. The release workflow takes the release notes from this file.
   app). Every host answers with the file's name and contents
   (`opened_file_name`, `opened_file_contents`); natively the body used to
   be the contents alone. `open_text_file()` is `open_file` for text.
+- The Playground picks its own limits (20 s to compile and to run, a GUI
+  program reported after 5 s without an answer) and words every report;
+  the runner hosts only enforce the limits and send codes (docs/abi.md
+  §4.8). A native console run now stops after the same 20 s.
 
 ## 0.2.0 — 2026-10-05
 

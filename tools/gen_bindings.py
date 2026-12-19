@@ -102,7 +102,9 @@ NAMESPACES = {
         ("runner_version_len", [], I),
         ("runner_version_read", [("ptr", I), ("len", I)], I),
         ("runner_check", [("files_ptr", I), ("files_len", I), ("entry_ptr", I), ("entry_len", I)], I),
-        ("runner_run", [("files_ptr", I), ("files_len", I), ("entry_ptr", I), ("entry_len", I)], I),
+        # timeout_ms: compiling, and again running, is stopped after it (0: no
+        # limit); hang_ms: a GUI program silent this long is reported (104).
+        ("runner_run", [("files_ptr", I), ("files_len", I), ("entry_ptr", I), ("entry_len", I), ("timeout_ms", I), ("hang_ms", I)], I),
         ("runner_rust", [("files_ptr", I), ("files_len", I), ("entry_ptr", I), ("entry_len", I)], I),
         ("runner_ast", [("src_ptr", I), ("src_len", I)], I),
         ("runner_stop", [("id", I)], U),
