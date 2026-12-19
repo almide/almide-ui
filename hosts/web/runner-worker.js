@@ -46,7 +46,7 @@ self.onmessage = async (e) => {
   const msg = e.data;
   const { id, op } = msg;
   let c;
-  try { c = await ready; } catch (err) { post({ id, done: true, ok: false, phase: "boot", error: "compiler load failed: " + err }); return; }
+  try { c = await ready; } catch (err) { post({ id, done: true, ok: false, phase: "boot", error: String(err) }); return; }
   try {
     if (op === "version") post({ id, done: true, ok: true, version: c.get_version_info() });
     else if (op === "check") post({ id, done: true, ok: true, diagnostics: c.check_project(JSON.stringify(msg.files), msg.entry) });

@@ -306,7 +306,8 @@ event data buffer.
   any file. The result body (status 200) is the same bytes on every host:
   the file name's length in bytes as a little-endian u32, the name (UTF-8,
   no directory), then the file's contents. `499`: cancelled; `0`: failed,
-  the body is why.
+  the body is why: the system's own message, or a host's code
+  (`picker_unavailable`, `no_window`), never words of the host's.
 * `file_save(name_ptr, name_len, ptr, len) -> Int`; the body of a 200 is the
   path it was saved to (empty on the web).
 
@@ -338,7 +339,8 @@ send codes, and the playground words them and picks the limits:
   browser's message, maybe empty), `limit` (a GUI program went past what the
   host allows; error: `gpu_objects:<most>` or `texture_px:<most>`), `wgsl`
   (a shader did not compile; error: `<line>:<the browser's message>`),
-  `abi` (the program does not export what the ABI needs; error: its name).
+  `abi` (the program does not export what the ABI needs; error: its name),
+  `boot` (the compiler service did not load; error: the browser's message).
   Every failure is a code and raw data; the playground words it.
 
 ## 5. User GUI programs inside the playground

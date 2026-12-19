@@ -407,6 +407,7 @@ fn failure_text(phase: String, error: String) -> String =
   else if phase == "limit" then limit_text(error)
   else if phase == "wgsl" then wgsl_text(error)
   else if phase == "abi" then "the program does not export " + error
+  else if phase == "boot" then "the compiler did not load" + (if error != "" then " (" + error + ")" else "")
   else if error != "" then error
   else if phase == "timeout" then "■ stopped: no answer within " + int.to_string(RUN_TIMEOUT_MS / 1000) + " s"
   else if phase == "fuel" then "the program ran too long handling one event (an endless loop?) and was stopped"
