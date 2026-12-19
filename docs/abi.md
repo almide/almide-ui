@@ -74,6 +74,7 @@ events, calling `almide_ui_event`.
 | 10 | async result | request id (§4.6, §4.7) | status | – | – | – | – | 0 |
 | 11 | appearance | 0 light / 1 dark, + 2 × the on-screen keyboard's height (logical px, included in safe bottom) | preferences: 1 reduce motion, 2 more contrast, + 256 × text scale in % (0: 100) | safe top | safe right | safe bottom | safe left | 0 |
 | 12 | a11y action | node id | action (§4.4) | – | – | – | – | 1 = handled |
+| 13 | script (test hosts, §2.3) | 0 load a test / 1 load a script / 2 step | – | – | – | – | – | 2: the next action |
 
 Text-bearing events (7, 10, and file results) carry their payload in the
 **event data buffer**: `sys.event_len()` / `sys.event_read(ptr, len)`, valid
@@ -115,6 +116,28 @@ Codes views and apps see (`on_key`) are the same, with these from Almide
 UI: `62` becomes `5` (Escape), and a letter typed with the shortcut modifier
 becomes `20 A (select all), 21 C, 22 V, 23 X, 24 Z, 25 Y, 26 S, 27 F, 28 O,
 29 N, 30 W`. Hosts never send 20–30.
+
+### 2.3 Tests and scripts
+App tests (`tests/*.test`, `almdui test`) and headless scripts
+(`ALMIDE_UI_SCRIPT`, the pixel and E2E tests) run inside the app:
+`almide_ui/src/script.almd` is the only interpreter of both languages, and
+it finds views by the labels it gives the accessibility tree. A test host
+loads the text (event 13, `a = 0` a test, one step per line; `a = 1` a
+script, commands separated by `;`; the text in the event data buffer),
+then asks for steps (`a = 2`). Each answer is an action plus 16 × its
+parameter; the text that goes with it comes first through
+`sys.script_note(ptr, len)`:
+
+```
+0 done (parameter: the steps run)      1 failed (note: "<line>: <step>\n     <why>…")
+2 settle: render until idle            3 let <parameter> ms pass, a frame every 16 ms
+4 wait at most <parameter> s for the requests in flight
+5 render frames for <parameter> ms of the real clock (a long press)
+6 a screenshot named by the note        7 time frames (note: "count dy")
+```
+
+The host then asks for the next step. It decides nothing about a step's
+meaning; it only keeps time, waits for its own requests and writes images.
 
 ## 3. Contexts
 
@@ -303,3 +326,4 @@ Changes from version 1:
 - `file_open` takes the app's `accept` list, and its result body carries the
   file name before the contents on every host (§4.7).
 - `runner_run` takes the limits; hang reports and failures are codes (§4.8).
+- Event 13 and `sys.script_note` run tests and scripts in the app (§2.3).

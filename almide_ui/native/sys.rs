@@ -327,3 +327,15 @@ pub fn set_location(ptr: i64, len: i64) {
     let l = string(ptr, len);
     STATE.with(|s| s.borrow_mut().location = Some(l));
 }
+
+thread_local! {
+    static SCRIPT_NOTE: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+}
+
+/// The text that goes with a script step's answer (docs/abi.md §2.3).
+pub fn script_note(ptr: i64, len: i64) {
+    let s = string(ptr, len);
+    SCRIPT_NOTE.with(|n| *n.borrow_mut() = s);
+}
+
+pub fn take_script_note() -> String { SCRIPT_NOTE.with(|n| std::mem::take(&mut *n.borrow_mut())) }

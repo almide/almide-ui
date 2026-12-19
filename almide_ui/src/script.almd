@@ -1,0 +1,261 @@
+// The one interpreter for app tests (tests/*.test, `almdui test`) and for
+// the headless scripts the pixel and E2E tests drive (ALMIDE_UI_SCRIPT).
+// It runs inside the app, which knows its views and their labels; a host
+// only does what the app cannot (docs/abi.md §2.3): let time pass, wait
+// for requests in flight, take a screenshot, time frames.
+//
+// A host loads the text (event 13, a = 0 test / 1 script) and then asks
+// for steps (a = 2) until the answer says the run is over. Each answer is
+// an action, + 16 × its parameter.
+
+let DONE = 0       // every step passed; parameter: the number of steps
+let FAILED = 1     // the note is the failure
+let NEXT = 2       // settle (render until idle), then ask again
+let FRAMES = 3     // let `parameter` ms pass, a frame every 16 ms
+let IDLE = 4       // wait (at most `parameter` s) for requests in flight
+let REALTIME = 5   // render frames for `parameter` ms of the real clock
+let SHOT = 6       // a screenshot; the note is its file name
+let BENCH = 7      // time frames; the note is "count dy"
+
+// What a step can see and do in the app.
+type TestNode = { label: String, value: String, x: Float, y: Float, w: Float, h: Float }
+type TestEnv = {
+  send: effect (Int, Int, Int, Float, Float, Float, Float) -> Int,  // an event, as a host sends it
+  text: effect (Int, String, Int) -> Int,                           // a text event (kind, text, cursor)
+  nodes: () -> List[TestNode],                                          // the views with labels, in paint order
+  width: () -> Float,
+  height: () -> Float,
+  prefer: (Int) -> Unit,                                            // display preferences (event 11's b)
+}
+
+var lines: List[String] = []
+var script_mode = false
+var at = 0          // the line (test) or command (script) being run
+var phase = 0       // how far the current step has got
+var waited = 0.0    // ms spent waiting within the current step
+var tries = 0
+var steps = 0
+var target: TestNode = { label: "", value: "", x: 0.0, y: 0.0, w: 0.0, h: 0.0 }
+var note_text = ""
+
+// The note that goes with the last answer (a failure, a file name).
+pub fn note() -> String = note_text
+
+// Load a test (`script` false: one step per line) or a script (commands
+// separated by `;`).
+pub fn load(text: String, script: Bool) -> Unit = {
+  script_mode = script
+  lines = if script then string.split(text, ";") else string.split(text, "\n")
+  at = 0
+  phase = 0
+  waited = 0.0
+  tries = 0
+  steps = 0
+  note_text = ""
+}
+
+fn act(action: Int, param: Int) -> Int = action + 16 * param
+
+fn advance() -> Int = {
+  at = at + 1
+  phase = 0
+  waited = 0.0
+  tries = 0
+  NEXT
+}
+
+// The command and the rest of the line after its first space (as it is:
+// `text  x` types " x").
+fn split_cmd(line: String) -> (String, String) = match string.index_of(line, " ") {
+  some(i) => (string.slice(line, 0, i), string.slice(line, i + 1, string.len(line))),
+  none => (line, ""),
+}
+
+// A quoted argument loses its quotes; \" and \n inside it are unescaped.
+pub fn unquote(arg: String) -> String =
+  if string.len(arg) >= 2 and string.starts_with(arg, "\"") and string.ends_with(arg, "\"") then
+    string.replace(string.replace(string.slice(arg, 1, string.len(arg) - 1), "\\\"", "\""), "\\n", "\n")
+  else arg
+
+fn num(s: String, d: Float) -> Float = match float.parse(s) { ok(v) => v, err(_) => d }
+
+fn nums(arg: String) -> List[Float] = {
+  var out: List[Float] = []
+  for w in string.split(arg, " ") { if w != "" then list.push(out, num(w, 0.0)) else () }
+  out
+}
+
+fn nth(xs: List[Float], i: Int, d: Float) -> Float = if i < list.len(xs) then xs[i] else d
+
+// ── Keys: "Enter", "Shift+Tab", "Ctrl+A", "Cmd+Z" as the codes hosts send ──
+
+pub fn key_mods(spec: String) -> Int = {
+  var m = 0
+  let parts = string.split(spec, "+")
+  for i in 0..<(list.len(parts) - 1) {
+    let p = parts[i]
+    m = m + (if p == "Shift" then 1 else if p == "Ctrl" then 2 else if p == "Alt" then 4 else if p == "Cmd" or p == "Meta" then 8 else 0)
+  }
+  m
+}
+
+// -1 for a name it does not know.
+pub fn key_code(spec: String) -> Int = {
+  let parts = string.split(spec, "+")
+  let name = parts[list.len(parts) - 1]
+  if name == "Enter" then 1 else if name == "Tab" then 2 else if name == "Backspace" then 3
+  else if name == "Delete" then 4 else if name == "Escape" then 5
+  else if name == "Left" then 10 else if name == "Right" then 11 else if name == "Up" then 12
+  else if name == "Down" then 13 else if name == "Home" then 14 else if name == "End" then 15
+  else if name == "PageUp" then 16 else if name == "PageDown" then 17
+  else if name == "Space" then 60 else if name == "F10" then 49 else if name == "Menu" then 61
+  else if name == "Back" then 62
+  else if string.len(name) == 1 then 1000 + (string.to_codepoint(string.to_lower(name)) ?? 0)
+  else -1
+}
+
+// `prefer` words as event 11's b; -1 if one is unknown.
+pub fn prefs(words: String) -> Int = {
+  var b = 0
+  var bad = false
+  for w in string.split(words, " ") {
+    if w == "" then ()
+    else if w == "reduce-motion" then b = int.bor(b, 1)
+    else if w == "more-contrast" then b = int.bor(b, 2)
+    else match int.parse(string.replace(w, "%", "")) {
+      ok(pct) => { b = int.bor(b, pct * 256) },
+      err(_) => { bad = true },
+    }
+  }
+  if bad then -1 else b
+}
+
+// ── What is on screen ──
+
+fn texts(env: TestEnv) -> List[String] =
+  list.map(env.nodes(), (n) => if n.value != "" then n.label + " = " + n.value else n.label)
+
+fn quote(s: String) -> String = "\"" + string.replace(string.replace(s, "\\", "\\\\"), "\"", "\\\"") + "\""
+
+fn on_screen(env: TestEnv) -> String = "[" + list.join(list.map(texts(env), (s) => quote(s)), ", ") + "]"
+
+fn find(env: TestEnv, label: String) -> TestNode? = {
+  var found: TestNode? = none
+  for n in env.nodes() { if n.label == label then found = some(n) else () }
+  found
+}
+
+fn fail(env: TestEnv, msg: String) -> Int = {
+  note_text = int.to_string(at + 1) + ": " + string.trim(lines[at]) + "\n     " + msg + "\n     on screen: " + on_screen(env)
+  FAILED
+}
+
+// ── Running ──
+
+// The next action for the host.
+pub effect fn step(env: TestEnv) -> Int = {
+  // skip blank lines and comments
+  while at < list.len(lines) and (string.trim(lines[at]) == "" or string.starts_with(string.trim(lines[at]), "#")) {
+    at = at + 1
+  }
+  if at >= list.len(lines) then act(DONE, steps)
+  else {
+    let (cmd, rest) = split_cmd(string.trim(lines[at]))
+    if script_mode then script_step(env, cmd, rest)! else test_step(env, cmd, unquote(string.trim(rest)), rest)!
+  }
+}
+
+fn done_step() -> Int = { steps = steps + 1; advance() }
+
+effect fn pointer_at(env: TestEnv, x: Float, y: Float, buttons: Float) -> Unit = {
+  let _ = env.send(4, 1, 0, x, y, 0.0, 0.0)!
+  let _ = env.send(4, 0, 0, x, y, buttons, 0.0)!
+  let _ = env.send(4, 2, 0, x, y, 0.0, 0.0)!
+}
+
+// Wait (frames of 50 ms, at most 5 s) for `ok`; then `then` or the failure.
+fn retry(env: TestEnv, msg: String) -> Int =
+  if waited < 5000.0 then { waited = waited + 50.0; act(FRAMES, 50) } else fail(env, msg)
+
+effect fn test_step(env: TestEnv, cmd: String, arg: String, raw: String) -> Int =
+  if cmd == "tap" or cmd == "context" or cmd == "hold" then {
+    if phase == 0 then match find(env, arg) {
+      none => retry(env, "no view labelled " + quote(arg)),
+      some(n) => {
+        target = n
+        let cy = n.y + n.h / 2.0
+        let h = env.height()
+        // off the screen: scroll it into view with the wheel, as a user would
+        if (cy < 8.0 or cy > h - 8.0) and tries < 12 then {
+          tries = tries + 1
+          let _ = env.send(5, 0, 1, env.width() / 2.0, h / 2.0, 0.0, cy - h / 2.0)!
+          act(FRAMES, 120)
+        } else {
+          let x = n.x + n.w / 2.0
+          if cmd == "hold" then {
+            // a finger held still, then lifted
+            let _ = env.send(4, 0, 1, x, cy, 1.0, 0.0)!
+            phase = 1
+            act(REALTIME, 650)
+          } else {
+            pointer_at(env, x, cy, if cmd == "tap" then 1.0 else 2.0)!
+            done_step()
+          }
+        }
+      },
+    } else {
+      let _ = env.send(4, 2, 1, target.x + target.w / 2.0, target.y + target.h / 2.0, 0.0, 0.0)!
+      done_step()
+    }
+  }
+  else if cmd == "type" then { let _ = env.text(0, arg, 0)!; done_step() }
+  else if cmd == "key" then {
+    let code = key_code(arg)
+    if code < 0 then fail(env, "unknown key " + quote(arg))
+    else {
+      let mods = key_mods(arg)
+      let _ = env.send(6, 0, code, float.from(mods), 0.0, 0.0, 0.0)!
+      let _ = env.send(6, 1, code, float.from(mods), 0.0, 0.0, 0.0)!
+      done_step()
+    }
+  }
+  else if cmd == "see" or cmd == "not" then {
+    if phase == 0 then { phase = 1; act(IDLE, 30) }
+    else {
+      let found = list.any(texts(env), (s) => string.contains(s, arg))
+      if found == (cmd == "see") then done_step()
+      else retry(env, quote(arg) + (if cmd == "see" then " is not on screen" else " is on screen"))
+    }
+  }
+  else if cmd == "wait" then {
+    if phase == 0 then { phase = 1; act(FRAMES, int.from_saturating(num(arg, 100.0))) } else done_step()
+  }
+  else if cmd == "shot" then {
+    if phase == 0 then { phase = 1; note_text = arg; act(SHOT, 0) } else done_step()
+  }
+  else if cmd == "prefer" then {
+    let b = prefs(raw)
+    if b < 0 then fail(env, "unknown preference (a text size in %, reduce-motion, more-contrast)")
+    else { env.prefer(b); done_step() }
+  }
+  else fail(env, "unknown step " + quote(cmd) + " (tap, context, hold, type, key, see, not, wait, shot, prefer)")
+
+effect fn script_step(env: TestEnv, cmd: String, arg: String) -> Int = {
+  let n = nums(arg)
+  if phase == 1 then advance()
+  else if cmd == "click" then { pointer_at(env, nth(n, 0, 0.0), nth(n, 1, 0.0), 1.0)!; advance() }
+  else if cmd == "down" then { let _ = env.send(4, 0, 0, nth(n, 0, 0.0), nth(n, 1, 0.0), 1.0, 0.0)!; advance() }
+  else if cmd == "move" then { let _ = env.send(4, 1, 0, nth(n, 0, 0.0), nth(n, 1, 0.0), 1.0, 0.0)!; advance() }
+  else if cmd == "up" then { let _ = env.send(4, 2, 0, nth(n, 0, 0.0), nth(n, 1, 0.0), 0.0, 0.0)!; advance() }
+  else if cmd == "wheel" then { let _ = env.send(5, 0, 1, nth(n, 0, 0.0), nth(n, 1, 0.0), nth(n, 2, 0.0), nth(n, 3, 0.0))!; advance() }
+  else if cmd == "key" then { let _ = env.send(6, 0, int.from_saturating(nth(n, 0, 0.0)), nth(n, 1, 0.0), 0.0, 0.0, 0.0)!; advance() }
+  else if cmd == "text" then { let _ = env.text(0, arg, 0)!; advance() }
+  else if cmd == "paste" then { let _ = env.text(3, arg, 0)!; advance() }
+  else if cmd == "preedit" then { let _ = env.text(1, arg, bytes.len(bytes.from_string(arg)))!; advance() }
+  else if cmd == "preedit_end" then { let _ = env.text(2, "", 0)!; advance() }
+  else if cmd == "frames" then { phase = 1; act(FRAMES, 16 * int.max(1, int.from_saturating(nth(n, 0, 1.0)))) }
+  else if cmd == "wait" then { phase = 1; act(IDLE, int.from_saturating(nth(n, 0, 120.0))) }
+  else if cmd == "snap" then { phase = 1; note_text = arg; act(SHOT, 0) }
+  else if cmd == "bench" then { phase = 1; note_text = arg; act(BENCH, 0) }
+  else advance()
+}

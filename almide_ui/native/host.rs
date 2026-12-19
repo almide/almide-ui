@@ -5,7 +5,8 @@
 //!
 //! Headless mode — `ALMIDE_UI_HEADLESS=<out.png>` — renders without a window
 //! and writes the final frame as a PNG; `ALMIDE_UI_SIZE=WxH`, `ALMIDE_UI_SCALE`
-//! and `ALMIDE_UI_SCRIPT` ("click X Y; key 1 0; text abc; snap a.png") drive it.
+//! and `ALMIDE_UI_SCRIPT` ("click X Y; key 1 0; text abc; snap a.png") drive it
+//! (the script runs in the app: almide_ui/src/script.almd).
 //! This is what the pixel tests and the store screenshot generator use.
 
 #![allow(dead_code)]
@@ -54,6 +55,7 @@ pub const EV_LIFECYCLE: i64 = 9;
 pub const EV_RESULT: i64 = 10;
 pub const EV_APPEARANCE: i64 = 11;
 pub const EV_A11Y: i64 = 12;
+pub const EV_SCRIPT: i64 = 13;
 
 /// Wake-ups for the windowed loop: async results, or AccessKit.
 pub enum UserEvent {
@@ -261,238 +263,103 @@ fn run_headless(out: &str) {
     if test.is_some() { crate::a11y::ACTIVE.with(|a| a.set(true)); }
     call(&ctx, EV_INIT, 0, 0, w, h, scale, 0.0);
     settle(&ctx, &mut t);
-    if let Some(file) = test {
-        let code = run_test(&ctx, &mut t, &file, out);
-        std::process::exit(code);
-    }
-    let script = std::env::var("ALMIDE_UI_SCRIPT").unwrap_or_default();
-    for cmd in script.split(';').map(str::trim).filter(|c| !c.is_empty()) {
-        let parts: Vec<&str> = cmd.splitn(2, ' ').collect();
-        let arg = parts.get(1).copied().unwrap_or("");
-        let nums: Vec<f64> = arg.split_whitespace().filter_map(|n| n.parse().ok()).collect();
-        let n = |i: usize| nums.get(i).copied().unwrap_or(0.0);
-        match parts[0] {
-            "click" => {
-                call(&ctx, EV_POINTER, 1, 0, n(0), n(1), 0.0, 0.0);
-                call(&ctx, EV_POINTER, 0, 0, n(0), n(1), 1.0, 0.0);
-                call(&ctx, EV_POINTER, 2, 0, n(0), n(1), 0.0, 0.0);
+    let is_test = test.is_some();
+    let code = match test {
+        Some(file) => match std::fs::read_to_string(&file) {
+            Ok(src) => run_script(&ctx, &mut t, &src, false, &file, out, (w, h)),
+            Err(e) => { eprintln!("almdui test: cannot read {file}: {e}"); 2 }
+        },
+        None => run_script(&ctx, &mut t, &std::env::var("ALMIDE_UI_SCRIPT").unwrap_or_default(), true, "", out, (w, h)),
+    };
+    if is_test || code != 0 { std::process::exit(code); }
+}
+
+// ── Tests and scripts ───────────────────────────────────────────────────
+//
+// An app test (tests/<name>.test, `almdui test`) or a headless script
+// (ALMIDE_UI_SCRIPT, "click X Y; key 1 0; text abc; snap a.png") runs in
+// the app: almide_ui/src/script.almd reads it and takes each step, and
+// answers with what only the host can do (docs/abi.md §2.3).
+
+const SCRIPT_DONE: i64 = 0;
+const SCRIPT_FAILED: i64 = 1;
+const SCRIPT_NEXT: i64 = 2;
+const SCRIPT_FRAMES: i64 = 3;
+const SCRIPT_IDLE: i64 = 4;
+const SCRIPT_REALTIME: i64 = 5;
+const SCRIPT_SHOT: i64 = 6;
+const SCRIPT_BENCH: i64 = 7;
+
+/// Returns the exit code: 0 when every step passed.
+fn run_script(ctx: &Rc<RefCell<GpuContext>>, t: &mut f64, text: &str, script: bool, file: &str, out: &str, size: (f64, f64)) -> i32 {
+    crate::sys::set_event_data(text.as_bytes());
+    call(ctx, EV_SCRIPT, if script { 1 } else { 0 }, 0, 0.0, 0.0, 0.0, 0.0);
+    crate::sys::set_event_data(&[]);
+    let dir = std::path::Path::new(out).parent().map(|p| p.to_path_buf()).unwrap_or_default();
+    loop {
+        let r = call(ctx, EV_SCRIPT, 2, 0, 0.0, 0.0, 0.0, 0.0);
+        let (action, param) = (r % 16, r / 16);
+        let note = crate::sys::take_script_note();
+        match action {
+            SCRIPT_DONE => {
+                if script { wait_idle(ctx, t, 120.0); } else { settle(ctx, t); }
+                snapshot(ctx, out);
+                if !script { println!("ok   {file}: {param} steps"); }
+                return 0;
             }
-            "down" => { call(&ctx, EV_POINTER, 0, 0, n(0), n(1), 1.0, 0.0); }
-            "move" => { call(&ctx, EV_POINTER, 1, 0, n(0), n(1), 1.0, 0.0); }
-            "up" => { call(&ctx, EV_POINTER, 2, 0, n(0), n(1), 0.0, 0.0); }
-            "wheel" => { call(&ctx, EV_WHEEL, 0, 1, n(0), n(1), n(2), n(3)); }
-            "key" => { call(&ctx, EV_KEY, 0, n(0) as i64, n(1), 0.0, 0.0, 0.0); }
-            "text" => { text_event(&ctx, 0, arg, 0); }
-            "paste" => { text_event(&ctx, 3, arg, 0); }
-            "preedit" => { text_event(&ctx, 1, arg, arg.len() as i64); }
-            "preedit_end" => { text_event(&ctx, 2, "", 0); }
-            "bench" => {
-                // Scroll by `dy` and render, `n` times; report frame times.
-                let count = (n(0) as usize).max(1);
-                let dy = if nums.len() > 1 { n(1) } else { 37.0 };
+            SCRIPT_FAILED => {
+                println!("FAIL {file}:{note}");
+                settle(ctx, t);
+                snapshot(ctx, out);
+                return 1;
+            }
+            SCRIPT_NEXT => settle(ctx, t),
+            SCRIPT_FRAMES => {
+                let end = *t + param as f64;
+                while *t < end { call(ctx, EV_FRAME, 0, 0, *t, 0.0, 0.0, 0.0); *t += 16.0; }
+                settle(ctx, t);
+            }
+            SCRIPT_IDLE => wait_idle(ctx, t, param as f64),
+            // the runtime times a long press by the clock, not frames
+            SCRIPT_REALTIME => {
+                let start = std::time::Instant::now();
+                while start.elapsed() < std::time::Duration::from_millis(param as u64) {
+                    call(ctx, EV_FRAME, 0, 0, *t, 0.0, 0.0, 0.0);
+                    *t += 16.0;
+                    std::thread::sleep(std::time::Duration::from_millis(16));
+                }
+                // a frame after the wait, which a slow machine (CI) might not otherwise get
+                call(ctx, EV_FRAME, 0, 0, *t, 0.0, 0.0, 0.0);
+                *t += 16.0;
+            }
+            SCRIPT_SHOT => {
+                settle(ctx, t);
+                let path = if script { std::path::PathBuf::from(&note) } else { dir.join(&note) };
+                snapshot(ctx, &path.to_string_lossy());
+            }
+            // Scroll by `dy` and render, `count` times; report frame times.
+            SCRIPT_BENCH => {
+                let nums: Vec<f64> = note.split_whitespace().filter_map(|n| n.parse().ok()).collect();
+                let count = (nums.first().copied().unwrap_or(0.0) as usize).max(1);
+                let dy = nums.get(1).copied().unwrap_or(37.0);
                 let mut times = Vec::with_capacity(count);
                 for _ in 0..count {
                     let t0 = std::time::Instant::now();
-                    call(&ctx, EV_WHEEL, 0, 1, w * 0.5, h * 0.5, 0.0, dy);
-                    call(&ctx, EV_FRAME, 0, 0, t, 0.0, 0.0, 0.0);
+                    call(ctx, EV_WHEEL, 0, 1, size.0 * 0.5, size.1 * 0.5, 0.0, dy);
+                    call(ctx, EV_FRAME, 0, 0, *t, 0.0, 0.0, 0.0);
                     if let Some(sh) = gpu::shared() { let _ = sh.device.poll(wgpu::PollType::Wait { submission_index: None, timeout: None }); }
                     times.push(t0.elapsed().as_secs_f64() * 1000.0);
-                    t += 16.0;
+                    *t += 16.0;
                 }
                 times.sort_by(|a, b| a.partial_cmp(b).unwrap());
                 let avg = times.iter().sum::<f64>() / times.len() as f64;
                 let p95 = times[(times.len() * 95 / 100).min(times.len() - 1)];
                 println!("bench: frames={} avg_ms={:.3} p95_ms={:.3} max_ms={:.3}", times.len(), avg, p95, times[times.len() - 1]);
+                settle(ctx, t);
             }
-            "frames" => {
-                for _ in 0..(n(0) as i64).max(1) {
-                    call(&ctx, EV_FRAME, 0, 0, t, 0.0, 0.0, 0.0);
-                    t += 16.0;
-                }
-            }
-            // Block until every request in flight has delivered its result.
-            "wait" => wait_idle(&ctx, &mut t, if nums.is_empty() { 120.0 } else { n(0) }),
-            "snap" => {
-                settle(&ctx, &mut t);
-                snapshot(&ctx, arg);
-            }
-            other => eprintln!("almdui: unknown script command {other:?}"),
-        }
-        settle(&ctx, &mut t);
-    }
-    wait_idle(&ctx, &mut t, 120.0);
-    snapshot(&ctx, out);
-}
-
-// ── `almdui test` ───────────────────────────────────────────────────────
-//
-// An app test (tests/<name>.test) run headless: one step per line, views
-// found by their accessible labels, as tests/e2e/app_test.mjs does on the
-// web. Steps:
-//   tap "Label"        press and release on the view with that label
-//   type "text"        typed text, into the focused view
-//   key Enter          a key, with modifiers as Shift+Tab, Ctrl+A, Cmd+Z
-//   see "text"         some view's label or value contains the text
-//   not "text"         no view's label or value contains it
-//   wait 500           let 500 ms (of virtual time) pass
-//   shot "name.png"    a screenshot, next to the output PNG
-// Returns the exit code: 0 when every step passed.
-
-fn test_arg(rest: &str) -> String {
-    let r = rest.trim();
-    if r.len() >= 2 && r.starts_with('"') && r.ends_with('"') {
-        r[1..r.len() - 1].replace("\\\"", "\"").replace("\\n", "\n")
-    } else {
-        r.to_string()
-    }
-}
-
-fn test_key(spec: &str) -> Option<(i64, f64)> {
-    let mut mods = 0.0;
-    let mut name = spec;
-    for part in spec.split('+') {
-        match part {
-            "Shift" => mods += 1.0,
-            "Ctrl" => mods += 2.0,
-            "Alt" => mods += 4.0,
-            "Cmd" | "Meta" => mods += 8.0,
-            _ => name = part,
+            _ => { eprintln!("almdui: unknown script answer {r}"); return 2; }
         }
     }
-    let code = match name {
-        "Enter" => 1, "Tab" => 2, "Backspace" => 3, "Delete" => 4, "Escape" => 5,
-        "Left" => 10, "Right" => 11, "Up" => 12, "Down" => 13, "Home" => 14, "End" => 15,
-        "PageUp" => 16, "PageDown" => 17, "Space" => 60, "F10" => 49, "Menu" => 61,
-        "A" => 20, "C" => 21, "V" => 22, "X" => 23, "Z" => 24, "Y" => 25, "S" => 26,
-        _ => return None,
-    };
-    Some((code, mods))
-}
-
-/// A `prefer` step's words as event 11's `b`.
-fn test_prefs(words: &str) -> Result<i64, String> {
-    let mut b = 0;
-    for w in words.split_whitespace() {
-        match w {
-            "reduce-motion" => b |= 1,
-            "more-contrast" => b |= 2,
-            _ => match w.trim_end_matches('%').parse::<i64>() {
-                Ok(pct) => b |= pct << 8,
-                Err(_) => return Err(w.to_string()),
-            },
-        }
-    }
-    Ok(b)
-}
-
-fn test_tree() -> Vec<crate::a11y::Node> { crate::a11y::TREE.with(|t| t.borrow().committed.clone()) }
-
-fn test_texts() -> Vec<String> {
-    test_tree().iter().map(|n| match &n.value { Some(v) if !v.is_empty() => format!("{} = {v}", n.label), _ => n.label.clone() }).collect()
-}
-
-fn run_test(ctx: &Rc<RefCell<GpuContext>>, t: &mut f64, file: &str, out: &str) -> i32 {
-    let src = match std::fs::read_to_string(file) {
-        Ok(s) => s,
-        Err(e) => { eprintln!("almdui test: cannot read {file}: {e}"); return 2; }
-    };
-    let dir = std::path::Path::new(out).parent().map(|p| p.to_path_buf()).unwrap_or_default();
-    let mut steps = 0;
-    for (i, raw) in src.lines().enumerate() {
-        let line = raw.trim();
-        if line.is_empty() || line.starts_with('#') { continue; }
-        let (cmd, rest) = line.split_once(' ').unwrap_or((line, ""));
-        let arg = test_arg(rest);
-        let fail = |msg: String| -> i32 {
-            println!("FAIL {file}:{}: {line}\n     {msg}\n     on screen: {:?}", i + 1, test_texts());
-            0
-        };
-        let ok = match cmd {
-            "tap" => match test_tree().into_iter().find(|n| n.label == arg) {
-                Some(n) => {
-                    let (x, y) = (n.rect.0 + n.rect.2 / 2.0, n.rect.1 + n.rect.3 / 2.0);
-                    call(ctx, EV_POINTER, 1, 0, x, y, 0.0, 0.0);
-                    call(ctx, EV_POINTER, 0, 0, x, y, 1.0, 0.0);
-                    call(ctx, EV_POINTER, 2, 0, x, y, 0.0, 0.0);
-                    true
-                }
-                None => { fail(format!("no view labelled {arg:?}")); false }
-            },
-            // a right-click (a context menu)
-            "context" => match test_tree().into_iter().find(|n| n.label == arg) {
-                Some(n) => {
-                    let (x, y) = (n.rect.0 + n.rect.2 / 2.0, n.rect.1 + n.rect.3 / 2.0);
-                    call(ctx, EV_POINTER, 1, 0, x, y, 0.0, 0.0);
-                    call(ctx, EV_POINTER, 0, 0, x, y, 2.0, 0.0);
-                    call(ctx, EV_POINTER, 2, 0, x, y, 0.0, 0.0);
-                    true
-                }
-                None => { fail(format!("no view labelled {arg:?}")); false }
-            },
-            // a finger held still for 0.6 s (a long press), then lifted
-            "hold" => match test_tree().into_iter().find(|n| n.label == arg) {
-                Some(n) => {
-                    let (x, y) = (n.rect.0 + n.rect.2 / 2.0, n.rect.1 + n.rect.3 / 2.0);
-                    call(ctx, EV_POINTER, 0, 1, x, y, 1.0, 0.0);
-                    // the runtime times a long press by the clock, not frames
-                    let start = std::time::Instant::now();
-                    while start.elapsed() < std::time::Duration::from_millis(600) {
-                        call(ctx, EV_FRAME, 0, 0, *t, 0.0, 0.0, 0.0);
-                        *t += 16.0;
-                        std::thread::sleep(std::time::Duration::from_millis(16));
-                    }
-                    // a frame that starts after the 0.6 s, which a slow machine
-                    // (CI) might not otherwise get before the finger lifts
-                    call(ctx, EV_FRAME, 0, 0, *t, 0.0, 0.0, 0.0);
-                    *t += 16.0;
-                    call(ctx, EV_POINTER, 2, 1, x, y, 0.0, 0.0);
-                    true
-                }
-                None => { fail(format!("no view labelled {arg:?}")); false }
-            },
-            "type" => { text_event(ctx, 0, &arg, 0); true }
-            "key" => match test_key(&arg) {
-                Some((code, mods)) => {
-                    call(ctx, EV_KEY, 0, code, mods, 0.0, 0.0, 0.0);
-                    call(ctx, EV_KEY, 1, code, mods, 0.0, 0.0, 0.0);
-                    true
-                }
-                None => { fail(format!("unknown key {arg:?}")); false }
-            },
-            "see" | "not" => {
-                wait_idle(ctx, t, 30.0);
-                let found = test_texts().iter().any(|s| s.contains(&arg));
-                if found == (cmd == "see") { true } else {
-                    fail(if cmd == "see" { format!("{arg:?} is not on screen") } else { format!("{arg:?} is on screen") });
-                    false
-                }
-            }
-            "wait" => {
-                let ms: f64 = arg.parse().unwrap_or(100.0);
-                let end = *t + ms;
-                while *t < end { call(ctx, EV_FRAME, 0, 0, *t, 0.0, 0.0, 0.0); *t += 16.0; }
-                true
-            }
-            "shot" => { settle(ctx, t); snapshot(ctx, &dir.join(&arg).to_string_lossy()); true }
-            // the system's display preferences: a text size in %, reduce-motion, more-contrast
-            "prefer" => match test_prefs(rest) {
-                Ok(b) => { call(ctx, EV_APPEARANCE, 0, b, 0.0, 0.0, 0.0, 0.0); true }
-                Err(w) => { fail(format!("unknown preference {w:?} (a text size in %, reduce-motion, more-contrast)")); false }
-            },
-            _ => { fail(format!("unknown step {cmd:?} (tap, context, hold, type, key, see, not, wait, shot, prefer)")); false }
-        };
-        if !ok {
-            settle(ctx, t);
-            snapshot(ctx, out);
-            return 1;
-        }
-        settle(ctx, t);
-        steps += 1;
-    }
-    settle(ctx, t);
-    snapshot(ctx, out);
-    println!("ok   {file}: {steps} steps");
-    0
 }
 
 // ── Windowed ─────────────────────────────────────────────────────────────

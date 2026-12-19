@@ -79,3 +79,7 @@ fn launch_read(data: Region) -> Int = _
 @extern(wasm, "sys", "set_location")
 @extern(rust, "crate::almide_ui_abi", "set_location")
 fn set_location(data: Region) -> Unit = _
+
+@extern(wasm, "sys", "script_note")
+@extern(rust, "crate::almide_ui_abi", "script_note")
+fn script_note(data: Region) -> Unit = _

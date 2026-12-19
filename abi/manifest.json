@@ -331,6 +331,14 @@
     "Int"
    ],
    "ret": "Unit"
+  },
+  {
+   "name": "script_note",
+   "params": [
+    "Int",
+    "Int"
+   ],
+   "ret": "Unit"
   }
  ],
  "text_input": [

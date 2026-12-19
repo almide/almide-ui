@@ -19,6 +19,7 @@ import self.host.a11y as a11y
 import self.keys as keys
 import self.a11y_meaning as meaning
 import self.file_body as file_body
+import self.script as script
 
 // An app: its view (called whenever the UI is redrawn) and handlers for
 // what views do not handle themselves. Build it with `app(view)` and the
@@ -384,17 +385,8 @@ effect fn dispatch_event(kind: Int, a: Int, b: Int, x: Float, y: Float, z: Float
     if keys.is_navigation(b) then keyboard_used = true else ()
     if key_event(a, b, int.from_saturating(x))! then 1 else 0
   }
-  else if kind == 7 then {
-    let t = event_string()!
-    let fi = find_key(focus_key)
-    let by_view = if fi >= 0 then {
-      let fv = frame_views[fi]
-      fv.on_text(a, t, b)!
-    } else false
-    let handled = by_view or current.on_text(a, t)!
-    if handled then invalidate() else ()
-    if handled then 1 else 0
-  } else if kind == 10 then {
+  else if kind == 7 then text_event(a, event_string()!, b)!
+  else if kind == 10 then {
     current.on_result(a, b, event_bytes()!)!
     invalidate()
     0
@@ -402,11 +394,7 @@ effect fn dispatch_event(kind: Int, a: Int, b: Int, x: Float, y: Float, z: Float
   else if kind == 11 then {
     dark_mode = int.band(a, 1) == 1
     kb_height = float.from(a / 2)
-    // b: 1 reduce motion, 2 high contrast, + 256 × the text scale in %
-    prefer_less_motion = int.band(b, 1) != 0
-    prefer_contrast = int.band(b, 2) != 0
-    let pct = b / 256
-    text_scale = if pct > 0 then float.max(0.8, float.min(2.0, float.from(pct) / 100.0)) else 1.0
+    apply_prefs(b)
     safe_t = float.max(0.0, x)
     safe_r = float.max(0.0, y)
     safe_b = float.max(0.0, z)
@@ -415,7 +403,62 @@ effect fn dispatch_event(kind: Int, a: Int, b: Int, x: Float, y: Float, z: Float
     0
   }
   else if kind == 12 then { if a11y_action(a, b)! then 1 else 0 }
+  else if kind == 13 then {
+    if a == 0 or a == 1 then { script.load(event_string()!, a == 1); 0 }
+    else {
+      let r = script.step(script_env()!)!
+      let nb = bytes.from_string(script.note())
+      sys.script_note(ffi.region(nb))
+      r
+    }
+  }
   else 0
+
+// Event 11's b: 1 reduce motion, 2 high contrast, + 256 × the text scale in %.
+fn apply_prefs(b: Int) -> Unit = {
+  prefer_less_motion = int.band(b, 1) != 0
+  prefer_contrast = int.band(b, 2) != 0
+  let pct = b / 256
+  text_scale = if pct > 0 then float.max(0.8, float.min(2.0, float.from(pct) / 100.0)) else 1.0
+  invalidate()
+}
+
+// What a test (almide_ui/src/script.almd) does and sees: events as a host
+// sends them, and the views a screen reader is told about.
+effect fn script_env() -> script.TestEnv = {
+  send: (kind, a, b, x, y, z, w) => dispatch_event(kind, a, b, x, y, z, w)!,
+  text: (kind, t, cursor) => text_event(kind, t, cursor)!,
+  nodes: () => labelled_nodes(),
+  width: () => width,
+  height: () => height,
+  prefer: (b) => apply_prefs(b),
+}
+
+fn labelled_nodes() -> List[script.TestNode] = {
+  var out: List[script.TestNode] = []
+  for i in 0..<int.min(list.len(frame_views), list.len(frame_rects)) {
+    let vw = frame_views[i]
+    let is_text = vw.kind == v.TEXT and vw.content != ""
+    if vw.role >= 0 and (vw.role != 0 or vw.label != "" or vw.focusable or is_text) then {
+      let r = frame_rects[i]
+      list.push(out, { label: if vw.label != "" then vw.label else vw.content, value: vw.value(), x: r.x, y: r.y, w: r.w, h: r.h })
+    } else ()
+  }
+  out
+}
+
+// Text for the focused view, else the app (kind 0 commit, 1 preedit,
+// 2 preedit end, 3 paste; `cursor` the preedit's caret in bytes).
+effect fn text_event(a: Int, t: String, b: Int) -> Int = {
+  let fi = find_key(focus_key)
+  let by_view = if fi >= 0 then {
+    let fv = frame_views[fi]
+    fv.on_text(a, t, b)!
+  } else false
+  let handled = by_view or current.on_text(a, t)!
+  if handled then invalidate() else ()
+  if handled then 1 else 0
+}
 
 // A key as the host sent it (docs/abi.md §2.2), turned into the code views
 // and apps see. The paste shortcut asks the host for the clipboard (a host
