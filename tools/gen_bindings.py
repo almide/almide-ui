@@ -74,6 +74,7 @@ NAMESPACES = {
         ("a11y_begin", [], U),
         ("a11y_node", [("id", I), ("parent", I), ("role", I), ("x", F), ("y", F), ("w", F), ("h", F), ("flags", I), ("label_ptr", I), ("label_len", I)], U),
         ("a11y_value", [("id", I), ("ptr", I), ("len", I)], U),
+        ("a11y_announce", [("level", I), ("ptr", I), ("len", I)], U),
         ("a11y_commit", [("focus_id", I)], U),
     ]),
     "clipboard": ("almide_ui/src/host/clipboard.almd", "crate::clipboard", [

@@ -127,6 +127,7 @@ pub fn a11y_a11y_value(c: &mut Caller<'_, Guest>, id: i64, p: i64, l: i64) {
     let v = guest_string(c, p, l);
     if let Some(n) = c.data_mut().a11y_building.iter_mut().rev().find(|n| n.id == id) { n.value = Some(v); }
 }
+pub fn a11y_a11y_announce(_c: &mut Caller<'_, Guest>, _level: i64, _p: i64, _l: i64) {}
 pub fn a11y_a11y_commit(c: &mut Caller<'_, Guest>, _focus: i64) {
     let g = c.data_mut();
     g.a11y = std::mem::take(&mut g.a11y_building);

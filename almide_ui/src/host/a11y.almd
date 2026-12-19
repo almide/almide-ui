@@ -24,6 +24,10 @@ fn a11y_node(id: Int, parent: Int, role: Int, x: Float, y: Float, w: Float, h: F
 @extern(rust, "crate::almide_ui_abi", "a11y_value")
 fn a11y_value(id: Int, data: Region) -> Unit = _
 
+@extern(wasm, "a11y", "a11y_announce")
+@extern(rust, "crate::almide_ui_abi", "a11y_announce")
+fn a11y_announce(level: Int, data: Region) -> Unit = _
+
 @extern(wasm, "a11y", "a11y_commit")
 @extern(rust, "crate::a11y", "a11y_commit")
 fn a11y_commit(focus_id: Int) -> Unit = _

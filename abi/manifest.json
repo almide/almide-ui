@@ -397,6 +397,15 @@
    "ret": "Unit"
   },
   {
+   "name": "a11y_announce",
+   "params": [
+    "Int",
+    "Int",
+    "Int"
+   ],
+   "ret": "Unit"
+  },
+  {
    "name": "a11y_commit",
    "params": [
     "Int"

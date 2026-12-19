@@ -1,0 +1,31 @@
+// almide_ui.a11y_meaning: the flag bits hosts map (docs/abi.md §4.4).
+
+import self.a11y_meaning as m
+
+test "a checkbox is clickable and checkable; its checked bit stays" {
+  assert_eq(m.flags(12, 8 + 1), 8 + 1 + 128 + 512)
+  assert_eq(m.flags(12, 0), 128 + 512)
+}
+
+test "a slider is adjustable, not clickable" {
+  assert_eq(m.flags(16, 1), 1 + 256)
+}
+
+test "a combo box's popup is a list box; a menu button's is a menu" {
+  assert_eq(m.flags(21, 32), 32 + 128 + 4096)
+  assert_eq(m.flags(3, 32), 32 + 128)
+}
+
+test "statuses are polite, alerts assertive; text is text" {
+  assert_eq(m.flags(26, 0), 1024)
+  assert_eq(m.flags(27, 0), 2048)
+  assert_eq(m.flags(4, 0), 8192)
+  assert_eq(m.live_level(26), 1)
+  assert_eq(m.live_level(27), 2)
+  assert_eq(m.live_level(3), 0)
+}
+
+test "an announcement joins the texts with a space" {
+  assert_eq(m.announcement(["Saved", "", "3 items"]), "Saved 3 items")
+  assert_eq(m.announcement([]), "")
+}

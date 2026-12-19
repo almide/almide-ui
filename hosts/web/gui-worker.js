@@ -18,6 +18,7 @@ class RemoteUi {
   imePlace(...a) { post({ t: "ui", op: "imePlace", args: a }); }
   imeEnd() { post({ t: "ui", op: "imeEnd", args: [] }); }
   a11y(nodes, focus) { post({ t: "ui", op: "a11y", args: [nodes, focus] }); }
+  announce(level, text) { post({ t: "ui", op: "announce", args: [level, text] }); }
   cursor(k) { post({ t: "ui", op: "cursor", args: [k] }); }
   title() {}
   location() {}
