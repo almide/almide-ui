@@ -68,6 +68,19 @@ window.pg = {
     const r = g.canvas.getBoundingClientRect();
     return { x: r.left, y: r.top, w: r.width, h: r.height, nodes: g.nodes.map((n) => ({ ...n })) };
   },
+  // Presses keys ({ key, ctrlKey… }) in the running GUI program's key sink;
+  // whether each keydown lost the browser's default (the program's rules
+  // decide it, docs/abi.md §2.2).
+  guiKeys(keys) {
+    const g = [...(host.guiSessions?.values() || [])][0];
+    const s = g.ui.keySink();
+    return keys.map((k) => {
+      const down = new KeyboardEvent("keydown", { ...k, bubbles: true, cancelable: true });
+      s.dispatchEvent(down);
+      s.dispatchEvent(new KeyboardEvent("keyup", { ...k, bubbles: true }));
+      return down.defaultPrevented;
+    });
+  },
   async snapshot() {
     const snap = await host.snapshot();
     let s = "";

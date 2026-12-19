@@ -34,6 +34,30 @@ pub fn is_paste(code: Int) -> Bool = code == 22
 pub fn types_nothing(code: Int, mods: Int, web: Bool) -> Bool =
   not web and (code == 60 or code >= CHAR) and int.band(mods, 10) != 0
 
+// The answers a host that cannot wait for one gives (docs/abi.md §2.2): the
+// web page forwarding keys to a user GUI program's Worker. Rules of five:
+// first code, last code, mods mask, mods value, answer; the first rule with
+// first <= code <= last and mods & mask == value decides. Space and a
+// character without ctrl or meta type text (0); every other key is used up
+// (1), so the browser does nothing of its own for it.
+pub fn async_rules() -> List[Int] = [
+  60, 60, 10, 0, 0,
+  CHAR, LAST_CODE, 10, 0, 0,
+  0, LAST_CODE, 0, 0, 1,
+]
+
+// The largest code a rule can name (an i32 on the wire).
+let LAST_CODE = 2147483647
+
+// The rules on the wire: each value a little-endian i32.
+pub fn encode_rules(rules: List[Int]) -> Bytes = {
+  var b = bytes.zeros(0)
+  for r in rules {
+    for i in 0..<4 { bytes.append_u8(b, int.band(int.bshr(r, 8 * i), 255)) }
+  }
+  b
+}
+
 // Keys that show the keyboard is in use (the focus ring): named keys, not
 // typing.
 pub fn is_navigation(code: Int) -> Bool = code < CHAR

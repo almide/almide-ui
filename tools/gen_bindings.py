@@ -65,6 +65,8 @@ NAMESPACES = {
         ("set_location", [("ptr", I), ("len", I)], U),
         # the text that goes with a script step's answer (event 13, §2.3)
         ("script_note", [("ptr", I), ("len", I)], U),
+        # how a host that cannot wait for a key's answer answers it (§2.2)
+        ("key_answers", [("ptr", I), ("len", I)], U),
     ]),
     "text_input": ("almide_ui/src/host/text_input.almd", "crate::text_input", [
         ("ime_begin", [("x", F), ("y", F), ("w", F), ("h", F)], U),

@@ -26,9 +26,21 @@ export function keyCode(key) {
   return cp != null && key.length === String.fromCodePoint(cp).length ? 1000 + cp : null;
 }
 
-// A key that types text when nothing handles it (Space, a character without
-// ctrl or meta): what a host assumes when it cannot wait for the answer.
-export const typesText = (code, mods) => (code === 60 || code >= 1000) && (mods & 10) === 0;
+// A key's answer when the host cannot wait for the app's (docs/abi.md §2.2):
+// the first of the app's rules (first code, last code, mods mask, mods
+// value, answer) that matches it; 0 when none does or none came yet.
+export function keyAnswer(rules, code, mods) {
+  for (let i = 0; rules && i + 4 < rules.length; i += 5) {
+    if (code >= rules[i] && code <= rules[i + 1] && (mods & rules[i + 2]) === rules[i + 3]) return rules[i + 4];
+  }
+  return 0;
+}
+
+// sys.key_answers' bytes as the rules: little-endian i32s.
+export function keyRules(bytes) {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  return Array.from({ length: bytes.byteLength >> 2 }, (_, i) => v.getInt32(4 * i, true));
+}
 // a11y_node flag bits the host maps (docs/abi.md §4.4)
 export const A11Y = { CLICKABLE: 128, ADJUSTABLE: 256, CHECKABLE: 512, LIVE_POLITE: 1024, LIVE_ASSERTIVE: 2048, POPUP_LISTBOX: 4096, TEXT: 8192 };
 export const CURSORS = ["default", "text", "pointer", "grab", "ew-resize", "ns-resize"];
@@ -270,6 +282,8 @@ export class DomUi {
   }
 
   cursor(k) { this.canvas.style.cursor = CURSORS[k] || "default"; }
+  // The app's rules for answering keys without waiting (gui.js reads them).
+  keyAnswers(rules) { this.keyRules = rules; }
   title(s) { document.title = s; }
   openUrl(s) { window.open(s, "_blank", "noopener"); }
   location(loc) { try { history.replaceState(null, "", loc.startsWith("#") || loc.startsWith("?") ? loc : "#" + loc); } catch {} }
@@ -315,6 +329,7 @@ export class NullUi {
   a11y() {}
   announce() {}
   cursor() {}
+  keyAnswers() {}
   title() {}
   openUrl() {}
   location() {}

@@ -206,6 +206,10 @@ release. The release workflow takes the release notes from this file.
   (`apps/playground/src/rust_view.almd`); the compiler crate returns the
   code as generated. iOS reports the Dynamic Type category and Almide UI
   decides the text size it means.
+- The web page forwarding keys to a user GUI program's Worker answers them
+  by rules the program gives at start (`sys.key_answers`, docs/abi.md
+  §2.2), not by a rule of its own. Native hosts wait for the answer and
+  ignore the rules.
 
 ## 0.2.0 — 2026-10-05
 

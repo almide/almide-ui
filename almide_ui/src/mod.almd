@@ -154,9 +154,11 @@ var a11y_values_focus = "-"
 var a11y_cache: List[(String, String)] = []
 
 // Start the app: the host opens its window (or page, or activity) and runs
-// the event loop; on the desktop this returns when the window closes.
+// the event loop; on the desktop this returns when the window closes. A host
+// that cannot wait for a key's answer gets the rules it answers by first.
 pub fn run(a: App) -> Unit = {
   current = a
+  sys.key_answers(ffi.region(keys.encode_rules(keys.async_rules())))
   sys.run()
 }
 

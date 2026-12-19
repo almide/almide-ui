@@ -20,6 +20,7 @@ class RemoteUi {
   a11y(nodes, focus) { post({ t: "ui", op: "a11y", args: [nodes, focus] }); }
   announce(level, text) { post({ t: "ui", op: "announce", args: [level, text] }); }
   cursor(k) { post({ t: "ui", op: "cursor", args: [k] }); }
+  keyAnswers(rules) { post({ t: "ui", op: "keyAnswers", args: [rules] }); }
   title() {}
   location() {}
   openUrl(s) { post({ t: "ui", op: "openUrl", args: [s] }); }

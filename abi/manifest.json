@@ -339,6 +339,14 @@
     "Int"
    ],
    "ret": "Unit"
+  },
+  {
+   "name": "key_answers",
+   "params": [
+    "Int",
+    "Int"
+   ],
+   "ret": "Unit"
   }
  ],
  "text_input": [
