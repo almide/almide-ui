@@ -27,6 +27,11 @@ effect fn main() -> Unit = {
   ai.ensure_loaded()!
   almide_ui.run(almide_ui.app(ui.root)
     |> almide_ui.background(snaidhm.hex(0x0B1420))
+    |> almide_ui.page_texts([
+      (1, "The Almide Playground needs WebGPU. Use a current version of Chrome, Edge, Safari or Firefox with WebGPU turned on."),
+      (2, "The Almide Playground needs a graphics adapter that WebGPU can use, and this browser found none."),
+      (3, "The playground stopped unexpectedly. Your tabs are saved."),
+    ])
     |> almide_ui.on_key((phase, code, mods) => on_key(phase, code, mods))
     |> almide_ui.on_frame((t) => { let more = st.tick(t)!; ai.tick()!; more })
     |> almide_ui.on_result((id, code, body) => if ai.on_result(id, code, body) then () else st.on_result(id, code, body)))

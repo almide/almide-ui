@@ -36,15 +36,30 @@ export function keyAnswer(rules, code, mods) {
   return 0;
 }
 
-// sys.key_answers' bytes as the rules: little-endian i32s.
-export function keyRules(bytes) {
+// An event's answer when the host cannot wait for the app's (docs/abi.md
+// §2.2): the first of the app's rules (kind, x, y, w, h, answer) for its
+// kind whose rect holds its point; 0 when none does or none came yet.
+export function eventAnswer(rules, kind, x, y) {
+  for (let i = 0; rules && i + 5 < rules.length; i += 6) {
+    if (rules[i] === kind && x >= rules[i + 1] && y >= rules[i + 2] && x < rules[i + 1] + rules[i + 3] && y < rules[i + 2] + rules[i + 4]) return rules[i + 5];
+  }
+  return 0;
+}
+
+// sys.key_answers' and sys.event_answers' bytes as rules: little-endian i32s.
+export function answerRules(bytes) {
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   return Array.from({ length: bytes.byteLength >> 2 }, (_, i) => v.getInt32(4 * i, true));
 }
 // a11y_node flag bits the host maps (docs/abi.md §4.4)
-export const A11Y = { CLICKABLE: 128, ADJUSTABLE: 256, CHECKABLE: 512, LIVE_POLITE: 1024, LIVE_ASSERTIVE: 2048, POPUP_LISTBOX: 4096, TEXT: 8192 };
+export const A11Y = { CLICKABLE: 128, ADJUSTABLE: 256, CHECKABLE: 512, LIVE_POLITE: 1024, LIVE_ASSERTIVE: 2048, POPUP_LISTBOX: 4096, TEXT: 8192, MULTILINE: 16384 };
 export const CURSORS = ["default", "text", "pointer", "grab", "ew-resize", "ns-resize"];
+// The platform's name for each ABI role (docs/abi.md §4.4), as a11y.rs's
+// role_of names AccessKit's: the ARIA role, and the element that carries it
+// where ARIA wants a native one (a button activates on Enter / Space by
+// itself). A role not in the table is a group, the ABI's fallback.
 export const ROLES = { 1: "application", 2: "group", 3: "button", 4: "note", 5: "textbox", 6: "list", 7: "listitem", 8: "tab", 9: "tablist", 10: "heading", 11: "link", 12: "checkbox", 13: "img", 14: "textbox", 15: "switch", 16: "slider", 17: "dialog", 18: "radio", 19: "radiogroup", 20: "progressbar", 21: "combobox", 22: "listbox", 23: "option", 24: "menu", 25: "menuitem", 26: "status", 27: "alert", 28: "tooltip" };
+export const ELEMENTS = { 3: "button" };
 
 const enc = new TextEncoder();
 
@@ -237,9 +252,9 @@ export class DomUi {
     const r = this.canvas.getBoundingClientRect();
     const frag = document.createDocumentFragment();
     for (const n of nodes || []) {
-      const el = document.createElement(n.role === 3 ? "button" : "div");
-      if (n.role === 14) el.setAttribute("aria-multiline", "true");
+      const el = document.createElement(ELEMENTS[n.role] || "div");
       el.setAttribute("role", ROLES[n.role] || "group");
+      if (n.flags & A11Y.MULTILINE) el.setAttribute("aria-multiline", "true");
       if (n.label) el.setAttribute("aria-label", n.label);
       if (n.value != null) el.setAttribute("aria-valuetext", n.value);
       if (n.flags & 4) el.setAttribute("aria-selected", "true");
@@ -284,6 +299,7 @@ export class DomUi {
   cursor(k) { this.canvas.style.cursor = CURSORS[k] || "default"; }
   // The app's rules for answering keys without waiting (gui.js reads them).
   keyAnswers(rules) { this.keyRules = rules; }
+  eventAnswers(rules) { this.eventRules = rules; }
   title(s) { document.title = s; }
   openUrl(s) { window.open(s, "_blank", "noopener"); }
   location(loc) { try { history.replaceState(null, "", loc.startsWith("#") || loc.startsWith("?") ? loc : "#" + loc); } catch {} }
@@ -330,6 +346,7 @@ export class NullUi {
   announce() {}
   cursor() {}
   keyAnswers() {}
+  eventAnswers() {}
   title() {}
   openUrl() {}
   location() {}

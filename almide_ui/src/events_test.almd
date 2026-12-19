@@ -1,0 +1,31 @@
+// almide_ui.events: how a host that cannot wait answers events other than
+// keys (docs/abi.md §2.2).
+
+import self.events as events
+
+// What docs/abi.md §2.2 tells a host to do with the rules.
+fn answer(rules: List[Int], kind: Int, x: Float, y: Float) -> Int = {
+  var out = -1
+  var i = 0
+  while out < 0 and i + 5 < list.len(rules) {
+    let fx = float.from(rules[i + 1])
+    let fy = float.from(rules[i + 2])
+    if rules[i] == kind and x >= fx and y >= fy and x < fx + float.from(rules[i + 3]) and y < fy + float.from(rules[i + 4]) then out = rules[i + 5] else ()
+    i = i + 6
+  }
+  if out < 0 then 0 else out
+}
+
+test "a wheel over a view that scrolls is used up; elsewhere it is not" {
+  let r = events.wheel_rules([(10.5, 20.0, 100.0, 50.2)])
+  assert_eq(r, [5, 10, 20, 101, 51, 1])
+  assert_eq(answer(r, 5, 50.0, 40.0), 1)
+  assert_eq(answer(r, 5, 5.0, 40.0), 0)
+  assert_eq(answer(r, 5, 50.0, 80.0), 0)
+  assert_eq(answer(r, 4, 50.0, 40.0), 0)
+}
+
+test "no views that scroll, no rules; an empty rect gives none" {
+  assert_eq(events.wheel_rules([]), [])
+  assert_eq(events.wheel_rules([(10.0, 10.0, 0.0, 30.0)]), [])
+}

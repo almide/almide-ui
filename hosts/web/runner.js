@@ -62,7 +62,7 @@ export function runnerExtension({ compiler = "./compiler/almide_compiler_service
         wasm, assets: fonts, hangMs,
         onStdout: (line, err) => deliver(id, err ? 101 : 100, line),
         onExit: (code) => done(200, JSON.stringify({ exitCode: code, compileMs, runMs: performance.now() - t0 })),
-        onError: (message) => done(500, JSON.stringify({ phase: "runtime", error: message })),
+        onError: (failure) => done(500, JSON.stringify(failure)),
         onHang: (s) => deliver(id, 104, String(s)),
       });
       guis.set(id, g);

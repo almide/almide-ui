@@ -25,6 +25,11 @@ test "statuses are polite, alerts assertive; text is text" {
   assert_eq(m.live_level(3), 0)
 }
 
+test "a code editor takes more than one line; a text field does not" {
+  assert_eq(m.flags(14, 1), 1 + 16384)
+  assert_eq(m.flags(5, 1), 1)
+}
+
 test "an announcement joins the texts with a space" {
   assert_eq(m.announcement(["Saved", "", "3 items"]), "Saved 3 items")
   assert_eq(m.announcement([]), "")

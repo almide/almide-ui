@@ -9,9 +9,11 @@ let LIVE_POLITE = 1024
 let LIVE_ASSERTIVE = 2048
 let POPUP_LISTBOX = 4096
 let TEXT = 8192
+let MULTILINE = 16384
 
 // Roles, docs/abi.md §4.4.
 let TEXT_ROLE = 4
+let CODE_EDITOR = 14
 let STATUS = 26
 let ALERT = 27
 
@@ -26,6 +28,7 @@ pub fn flags(role: Int, state: Int) -> Int =
   + (if role == ALERT then LIVE_ASSERTIVE else 0)
   + (if role == 21 and int.band(state, 32) != 0 then POPUP_LISTBOX else 0)
   + (if role == TEXT_ROLE then TEXT else 0)
+  + (if role == CODE_EDITOR then MULTILINE else 0)
 
 // Buttons, tabs, links, checkboxes, switches, radio buttons, combo boxes,
 // options and menu items offer the click action.

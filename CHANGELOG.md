@@ -210,6 +210,17 @@ release. The release workflow takes the release notes from this file.
   by rules the program gives at start (`sys.key_answers`, docs/abi.md
   §2.2), not by a rule of its own. Native hosts wait for the answer and
   ignore the rules.
+- Hosts no longer answer other events or word anything themselves. The
+  page answers a wheel over a user GUI program by the program's rules
+  (`sys.event_answers`): over a view that scrolls it is used up, elsewhere
+  the page scrolls. The words a page shows when the browser cannot run the
+  app or the app stopped come from the app (`sys.host_texts`, docs/abi.md
+  §4.1; change them with `almide_ui.page_texts`), and the hosts report
+  failures as codes, which the Playground words (§4.8). A code editor's
+  "more than one line" is an accessibility flag (16384), and the web host's
+  role tables only name the platform's role. The native Playground passes
+  keys to a GUI program as the host sent them (`almide_ui.raw_key()`) and
+  reads out the program's live regions.
 
 ## 0.2.0 — 2026-10-05
 

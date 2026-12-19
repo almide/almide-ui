@@ -67,6 +67,10 @@ NAMESPACES = {
         ("script_note", [("ptr", I), ("len", I)], U),
         # how a host that cannot wait for a key's answer answers it (§2.2)
         ("key_answers", [("ptr", I), ("len", I)], U),
+        # how a host that cannot wait answers other events, by where they are (§2.2)
+        ("event_answers", [("ptr", I), ("len", I)], U),
+        # the words a host shows when the app cannot show them itself (§4.1)
+        ("host_texts", [("ptr", I), ("len", I)], U),
     ]),
     "text_input": ("almide_ui/src/host/text_input.almd", "crate::text_input", [
         ("ime_begin", [("x", F), ("y", F), ("w", F), ("h", F)], U),

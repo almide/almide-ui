@@ -1,0 +1,25 @@
+// How a host that cannot wait for an event's answer answers it (docs/abi.md
+// §2.2): the web page forwarding events to a user GUI program's Worker.
+// Keys have their own rules (keys.async_rules); these are for the other
+// events, by where they happen. Rules of six: kind, x, y, w, h, answer
+// (logical px); the first rule of an event's kind whose rect holds the
+// event's point decides, and with none the answer is 0.
+
+let WHEEL = 5
+
+// A wheel over a view that scrolls is used up, so the page around the app
+// does not scroll with it; anywhere else it is not. `rects`: the visible
+// rect (x, y, w, h) of each view that scrolls, rounded out to whole pixels.
+pub fn wheel_rules(rects: List[(Float, Float, Float, Float)]) -> List[Int] = {
+  var out: List[Int] = []
+  for r in rects {
+    let x0 = int.from_saturating(float.floor(r.0))
+    let y0 = int.from_saturating(float.floor(r.1))
+    let x1 = int.from_saturating(float.ceil(r.0 + r.2))
+    let y1 = int.from_saturating(float.ceil(r.1 + r.3))
+    if x1 > x0 and y1 > y0 then {
+      for n in [WHEEL, x0, y0, x1 - x0, y1 - y0, 1] { list.push(out, n) }
+    } else ()
+  }
+  out
+}

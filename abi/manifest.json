@@ -347,6 +347,22 @@
     "Int"
    ],
    "ret": "Unit"
+  },
+  {
+   "name": "event_answers",
+   "params": [
+    "Int",
+    "Int"
+   ],
+   "ret": "Unit"
+  },
+  {
+   "name": "host_texts",
+   "params": [
+    "Int",
+    "Int"
+   ],
+   "ret": "Unit"
   }
  ],
  "text_input": [

@@ -593,7 +593,8 @@ fn gui_view() -> v.View =
     |> v.text_input("gui")
     |> v.on_pointer((p) => { if p.phase == 0 then almide_ui.focus("gui") else (); st.gui_event(4, p.phase, p.id, p.x, p.y, float.from(p.buttons), float.from(p.mods)) })
     |> v.on_wheel((x, y, dx, dy) => st.gui_event(5, 0, 1, x, y, dx, dy))
-    |> v.on_key((phase, code, mods) => st.gui_event(6, phase, code, float.from(mods), 0.0, 0.0, 0.0))
+    // the key as the host sent it: the program gives it its own meaning
+    |> v.on_key((phase, code, mods) => st.gui_event(6, phase, almide_ui.raw_key(), float.from(mods), 0.0, 0.0, 0.0))
     |> v.on_text((kind, s, cur) => st.gui_text(kind, s, cur))
 
 fn picture_view() -> v.View = {

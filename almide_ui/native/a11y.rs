@@ -63,6 +63,24 @@ pub fn a11y_value(id: i64, ptr: i64, len: i64) {
 /// the live flags, so a native host keeps nothing.
 pub fn a11y_announce(_level: i64, _ptr: i64, _len: i64) {}
 
+thread_local! {
+    /// What a program embedded in this window reads out (the playground's
+    /// GUI program, whose own tree is not joined to this one): its
+    /// a11y_announce texts, polite and assertive.
+    static EMBEDDED_LIVE: RefCell<[String; 2]> = RefCell::new([String::new(), String::new()]);
+}
+
+/// An embedded program's a11y_announce (level 1 polite, 2 assertive): live
+/// nodes under the window carry it, so AccessKit reads it out. "" clears.
+pub fn embedded_announce(level: i64, text: String) {
+    if !(1..=2).contains(&level) { return }
+    let changed = EMBEDDED_LIVE.with(|l| {
+        let slot = &mut l.borrow_mut()[(level - 1) as usize];
+        if *slot == text { false } else { *slot = text; true }
+    });
+    if changed { TREE.with(|t| t.borrow_mut().changed = true); }
+}
+
 pub fn a11y_commit(focus_id: i64) {
     TREE.with(|t| {
         let mut t = t.borrow_mut();
@@ -106,6 +124,8 @@ const LIVE_POLITE: i64 = 1024;
 const LIVE_ASSERTIVE: i64 = 2048;
 const POPUP_LISTBOX: i64 = 4096;
 const TEXT: i64 = 8192;
+// 16384, more than one line: AccessKit has no attribute for it; role 14 is
+// already MultilineTextInput, the only role Almide UI gives it to.
 
 fn role_of(r: i64) -> accesskit::Role {
     use accesskit::Role::*;
@@ -119,8 +139,19 @@ pub fn tree_update(scale: f64, title: &str) -> accesskit::TreeUpdate {
         let mut nodes = Vec::with_capacity(t.committed.len() + 1);
         let mut root = Node::new(accesskit::Role::Window);
         root.set_label(title.to_string());
-        root.set_children(t.committed.iter().map(|n| NodeId(n.id as u64)).collect::<Vec<_>>());
-        nodes.push((NodeId(ROOT), root));
+        let mut children = t.committed.iter().map(|n| NodeId(n.id as u64)).collect::<Vec<_>>();
+        // an embedded program's announcements (embedded_announce)
+        EMBEDDED_LIVE.with(|l| for (i, text) in l.borrow().iter().enumerate() {
+            if text.is_empty() { continue }
+            let id = NodeId(ROOT - 1 - i as u64);
+            let mut node = Node::new(accesskit::Role::Label);
+            node.set_value(text.clone());
+            node.set_live(if i == 0 { accesskit::Live::Polite } else { accesskit::Live::Assertive });
+            children.push(id);
+            nodes.push((id, node));
+        });
+        root.set_children(children);
+        nodes.insert(0, (NodeId(ROOT), root));
         for n in &t.committed {
             let mut node = Node::new(role_of(n.role));
             let (x, y, w, h) = n.rect;

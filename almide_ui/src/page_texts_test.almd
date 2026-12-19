@@ -1,0 +1,29 @@
+// almide_ui.page_texts: what a page shows when the app cannot (docs/abi.md §4.1).
+
+import self.page_texts as pt
+
+test "every code has a text" {
+  let d = pt.defaults()
+  for code in [1, 2, 3, 4] {
+    var found = false
+    for t in d { if t.0 == code and t.1 != "" then found = true else () }
+    assert_eq(found, true)
+  }
+}
+
+test "an app's text replaces the default of its code, the rest stay" {
+  let t = pt.with(pt.defaults(), [(3, "Stopped.")])
+  assert_eq(list.len(t), 4)
+  var stopped = ""
+  for x in t { if x.0 == 3 then stopped = x.1 else () }
+  assert_eq(stopped, "Stopped.")
+}
+
+test "on the wire: code, byte length, UTF-8" {
+  let b = pt.encode([(3, "é!")])
+  assert_eq(bytes.len(b), 11)
+  assert_eq(bytes.get(b, 0) ?? -1, 3)
+  assert_eq(bytes.get(b, 4) ?? -1, 3)
+  assert_eq(bytes.get(b, 8) ?? -1, 195)
+  assert_eq(bytes.get(b, 10) ?? -1, 33)
+}

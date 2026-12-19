@@ -7,24 +7,66 @@
 // invisible textarea and an ARIA overlay; every visible pixel comes from the
 // guest via snaidhm.
 
-import { EV, DomUi, NullUi, appleOS, keyRules } from "./dom.js";
+import { EV, DomUi, NullUi, appleOS, answerRules } from "./dom.js";
 export { SCRIPT } from "./dom.js";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
-export class UnsupportedError extends Error {}
+// A failure the host reports by code, never in words: `code` says what
+// failed, `detail` is raw data for whoever words it (a name, a number, the
+// browser's own message). The app's texts (sys.host_texts, docs/abi.md
+// §4.1) or the playground (§4.8) word it.
+export class HostFailure extends Error {
+  constructor(code, detail = "") { super(detail === "" ? code : `${code}: ${detail}`); this.code = code; this.detail = String(detail); }
+}
+
+// The browser cannot run the app: `code` "no_webgpu" or "no_adapter";
+// `text`, when the app could give it, the app's words for it (TEXT).
+export class UnsupportedError extends HostFailure {}
+
+// The codes of the app's texts (docs/abi.md §4.1).
+export const TEXT = { NO_WEBGPU: 1, NO_ADAPTER: 2, STOPPED: 3, RELOAD: 4 };
 
 export async function gpuDevice() {
-  if (!navigator.gpu) throw new UnsupportedError("WebGPU is not available in this browser");
+  if (!navigator.gpu) throw new UnsupportedError("no_webgpu");
   const adapter = await navigator.gpu.requestAdapter({ powerPreference: "low-power" });
-  if (!adapter) throw new UnsupportedError("No WebGPU adapter");
+  if (!adapter) throw new UnsupportedError("no_adapter");
   return adapter.requestDevice();
+}
+
+// sys.host_texts' bytes as a Map code -> text: for each, its code and byte
+// length (little-endian u32s), then its UTF-8.
+export function hostTexts(bytes) {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const out = new Map();
+  for (let i = 0; i + 8 <= bytes.byteLength;) {
+    const code = v.getUint32(i, true), n = v.getUint32(i + 4, true);
+    out.set(code, dec.decode(bytes.subarray(i + 8, i + 8 + n)));
+    i += 8 + n;
+  }
+  return out;
+}
+
+// The app's texts without running it: its main() alone, which gives them
+// before it needs a GPU. For a browser that cannot run the app.
+async function textsOnly(wasm, appId) {
+  const host = new Host({ device: null, canvas: null, headless: null, appId, ui: new NullUi() });
+  host.stubImports = true;
+  await host.instantiate(wasm);
+  try { host.instance.exports._start?.(); } catch {}
+  return host.texts;
 }
 
 export async function start(opts) {
   const { canvas, wasm, assets = {}, headless = null, appId = "almide_ui" } = opts;
-  const device = await gpuDevice();
+  let device;
+  try {
+    device = await gpuDevice();
+  } catch (e) {
+    if (e instanceof UnsupportedError) e.text = (await textsOnly(wasm, appId).catch(() => null))?.get(e.code === "no_webgpu" ? TEXT.NO_WEBGPU : TEXT.NO_ADAPTER) || "";
+    throw e;
+  }
   const host = new Host({ device, canvas, headless, appId, onError: opts.onError });
   host.extensions = opts.extensions || [];
   host.launch = opts.launch ?? null;
@@ -45,7 +87,10 @@ export class Host {
     this.stdout = stdout || ((fd, text) => (fd === 2 ? console.error : console.log)(text));
     this.headless = headless;
     this.appId = appId;
-    this.onError = onError || ((e) => console.error(e));
+    // onError(error, host): the host's texts (host.texts) word it for a page
+    const report = onError || ((e) => console.error(e));
+    this.onError = (e) => report(e, this);
+    this.texts = new Map();
     this.extensions = [];
     this.launch = null;
     this.handles = [null];
@@ -72,7 +117,7 @@ export class Host {
         format: this.format,
         usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC | GPUTextureUsage.TEXTURE_BINDING,
       });
-    } else {
+    } else if (device) {
       this.format = navigator.gpu.getPreferredCanvasFormat();
       this.context = canvas.getContext("webgpu");
       this.width = canvas.width || 1;
@@ -134,7 +179,7 @@ export class Host {
       create_shader: (p, n) => {
         const module = self.device.createShaderModule({ code: self.str(p, n) });
         module.getCompilationInfo().then((info) => {
-          for (const m of info.messages) if (m.type === "error") self.onError(new Error(`WGSL: ${m.message} (line ${m.lineNum})`));
+          for (const m of info.messages) if (m.type === "error") self.onError(new HostFailure("wgsl", `${m.lineNum}:${m.message}`));
         });
         return self.put({ kind: "shader", module });
       },
@@ -262,7 +307,9 @@ export class Host {
       launch_read: (p, n) => self.fill(enc.encode(self.launchString()), p, n),
       set_location: (p, n) => { if (!self.headless) self.ui.location(self.str(p, n)); },
       script_note: (p, n) => { self.scriptNote = self.str(p, n); },
-      key_answers: (p, n) => self.ui.keyAnswers?.(keyRules(self.bytes(p, n))),
+      key_answers: (p, n) => self.ui.keyAnswers?.(answerRules(self.bytes(p, n))),
+      event_answers: (p, n) => self.ui.eventAnswers?.(answerRules(self.bytes(p, n))),
+      host_texts: (p, n) => { self.texts = hostTexts(self.bytes(p, n)); },
     };
 
     const text_input = {
@@ -358,6 +405,9 @@ export class Host {
     const base = { gpu, sys, text_input, a11y, clipboard, storage, net, file, wasi_snapshot_preview1: wasiProxy };
     // App-specific namespaces (e.g. the playground's `runner`).
     for (const ext of this.extensions) Object.assign(base, ext(this));
+    // Only main() runs (textsOnly): what an app's extensions would give
+    // links to functions that do nothing.
+    if (this.stubImports) return new Proxy(base, { get: (t, k) => t[k] || new Proxy({}, { get: () => () => 0n }) });
     return base;
   }
 
@@ -376,7 +426,7 @@ export class Host {
       : await WebAssembly.instantiate(res, imports);
     this.instance = instance;
     this.memory = instance.exports.memory;
-    if (typeof instance.exports.almide_ui_event !== "function") throw new Error("guest does not export almide_ui_event (see docs/abi.md §2)");
+    if (typeof instance.exports.almide_ui_event !== "function") throw new HostFailure("abi", "almide_ui_event");
   }
 
   dispatch(kind, a = 0, b = 0, x = 0, y = 0, z = 0, w = 0) {
@@ -386,7 +436,7 @@ export class Host {
     } catch (e) {
       this.dead = true;
       if (e instanceof GuestExit) {
-        if (e.code !== 0) this.onError(new Error(`guest exited with status ${e.code} during event ${kind}`));
+        if (e.code !== 0) this.onError(new HostFailure("exit", e.code));
         return 0;
       }
       this.onError(e);

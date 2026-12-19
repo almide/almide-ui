@@ -81,6 +81,15 @@ window.pg = {
       return down.defaultPrevented;
     });
   },
+  // A wheel at (x, y) in the running GUI program's window: whether it lost
+  // the browser's default (the program's rules decide it, docs/abi.md §2.2).
+  guiWheel(x, y) {
+    const g = [...(host.guiSessions?.values() || [])][0];
+    const r = g.canvas.getBoundingClientRect();
+    const e = new WheelEvent("wheel", { clientX: r.left + x, clientY: r.top + y, deltaY: 40, bubbles: true, cancelable: true });
+    g.canvas.dispatchEvent(e);
+    return e.defaultPrevented;
+  },
   async snapshot() {
     const snap = await host.snapshot();
     let s = "";

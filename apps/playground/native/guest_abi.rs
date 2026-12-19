@@ -57,6 +57,8 @@ pub fn link(linker: &mut Linker<Guest>) -> Result<(), wasmi::Error> {
     linker.func_wrap("sys", "set_location", |mut c: Caller<'_, Guest>, ptr: i32, len: i32| { let ptr = ptr as u32 as i64; let len = len as u32 as i64; crate::guest::sys_set_location(&mut c, ptr, len) })?;
     linker.func_wrap("sys", "script_note", |mut c: Caller<'_, Guest>, ptr: i32, len: i32| { let ptr = ptr as u32 as i64; let len = len as u32 as i64; crate::guest::sys_script_note(&mut c, ptr, len) })?;
     linker.func_wrap("sys", "key_answers", |mut c: Caller<'_, Guest>, ptr: i32, len: i32| { let ptr = ptr as u32 as i64; let len = len as u32 as i64; crate::guest::sys_key_answers(&mut c, ptr, len) })?;
+    linker.func_wrap("sys", "event_answers", |mut c: Caller<'_, Guest>, ptr: i32, len: i32| { let ptr = ptr as u32 as i64; let len = len as u32 as i64; crate::guest::sys_event_answers(&mut c, ptr, len) })?;
+    linker.func_wrap("sys", "host_texts", |mut c: Caller<'_, Guest>, ptr: i32, len: i32| { let ptr = ptr as u32 as i64; let len = len as u32 as i64; crate::guest::sys_host_texts(&mut c, ptr, len) })?;
     linker.func_wrap("text_input", "ime_begin", |mut c: Caller<'_, Guest>, x: f64, y: f64, w: f64, h: f64| { crate::guest::text_input_ime_begin(&mut c, x, y, w, h) })?;
     linker.func_wrap("text_input", "ime_update", |mut c: Caller<'_, Guest>, x: f64, y: f64, w: f64, h: f64| { crate::guest::text_input_ime_update(&mut c, x, y, w, h) })?;
     linker.func_wrap("text_input", "ime_end", |mut c: Caller<'_, Guest>| { crate::guest::text_input_ime_end(&mut c) })?;

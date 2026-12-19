@@ -1,0 +1,47 @@
+// The words a page shows when the app cannot show them itself (docs/abi.md
+// §4.1): the browser cannot run it (no WebGPU), or it stopped. Almide UI
+// gives them to the host before the app starts (`sys.host_texts`); the host
+// shows one by its code and words nothing itself. An app changes them with
+// `almide_ui.page_texts`.
+
+// The browser has no WebGPU.
+let NO_WEBGPU = 1
+// It has WebGPU, but no GPU it can use.
+let NO_ADAPTER = 2
+// The app stopped unexpectedly.
+let STOPPED = 3
+// The action offered with STOPPED: load the page again.
+let RELOAD = 4
+
+pub fn defaults() -> List[(Int, String)] = [
+  (NO_WEBGPU, "This app needs WebGPU. Use a current version of Chrome, Edge, Safari or Firefox with WebGPU turned on."),
+  (NO_ADAPTER, "This app needs a graphics adapter that WebGPU can use, and the browser found none."),
+  (STOPPED, "The app stopped unexpectedly."),
+  (RELOAD, "Reload"),
+]
+
+// `texts` with `changes` in place of the ones of the same code.
+pub fn with(texts: List[(Int, String)], changes: List[(Int, String)]) -> List[(Int, String)] = {
+  var out: List[(Int, String)] = []
+  for t in texts {
+    var kept = true
+    for c in changes { if c.0 == t.0 then kept = false else () }
+    if kept then list.push(out, t) else ()
+  }
+  for c in changes { list.push(out, c) }
+  out
+}
+
+// The texts on the wire: for each, its code and its length in bytes as
+// little-endian u32s, then its UTF-8.
+pub fn encode(texts: List[(Int, String)]) -> Bytes = {
+  var b = bytes.zeros(0)
+  for t in texts {
+    let s = bytes.from_string(t.1)
+    for v in [t.0, bytes.len(s)] {
+      for i in 0..<4 { bytes.append_u8(b, int.band(int.bshr(v, 8 * i), 255)) }
+    }
+    for i in 0..<bytes.len(s) { bytes.append_u8(b, bytes.get(s, i) ?? 0) }
+  }
+  b
+}
