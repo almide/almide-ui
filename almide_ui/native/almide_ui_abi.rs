@@ -46,6 +46,10 @@ pub fn a11y_value(id: i64, data_ptr: *mut u8, data_len: usize) {
     crate::a11y::a11y_value(id, data_ptr as i64, data_len as i64)
 }
 
+pub fn a11y_announce(level: i64, data_ptr: *mut u8, data_len: usize) {
+    crate::a11y::a11y_announce(level, data_ptr as i64, data_len as i64)
+}
+
 pub fn clipboard_write(data_ptr: *mut u8, data_len: usize) {
     crate::clipboard::clipboard_write(data_ptr as i64, data_len as i64)
 }

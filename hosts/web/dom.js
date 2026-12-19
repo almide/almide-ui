@@ -27,6 +27,8 @@ export function keyCode(key) {
 // A key that types text when nothing handles it (Space, a character without
 // ctrl or meta): what a host assumes when it cannot wait for the answer.
 export const typesText = (code, mods) => (code === 60 || code >= 1000) && (mods & 10) === 0;
+// a11y_node flag bits the host maps (docs/abi.md §4.4)
+export const A11Y = { CLICKABLE: 128, ADJUSTABLE: 256, CHECKABLE: 512, LIVE_POLITE: 1024, LIVE_ASSERTIVE: 2048, POPUP_LISTBOX: 4096, TEXT: 8192 };
 export const CURSORS = ["default", "text", "pointer", "grab", "ew-resize", "ns-resize"];
 export const ROLES = { 1: "application", 2: "group", 3: "button", 4: "note", 5: "textbox", 6: "list", 7: "listitem", 8: "tab", 9: "tablist", 10: "heading", 11: "link", 12: "checkbox", 13: "img", 14: "textbox", 15: "switch", 16: "slider", 17: "dialog", 18: "radio", 19: "radiogroup", 20: "progressbar", 21: "combobox", 22: "listbox", 23: "option", 24: "menu", 25: "menuitem", 26: "status", 27: "alert", 28: "tooltip" };
 
@@ -227,12 +229,12 @@ export class DomUi {
       if (n.label) el.setAttribute("aria-label", n.label);
       if (n.value != null) el.setAttribute("aria-valuetext", n.value);
       if (n.flags & 4) el.setAttribute("aria-selected", "true");
-      if (n.flags & 8) el.setAttribute("aria-checked", "true");
-      else if (n.role === 12 || n.role === 15 || n.role === 18) el.setAttribute("aria-checked", "false");
+      if (n.flags & A11Y.CHECKABLE) el.setAttribute("aria-checked", n.flags & 8 ? "true" : "false");
+      else if (n.flags & 8) el.setAttribute("aria-checked", "true");
       if (n.flags & 16) el.setAttribute("aria-disabled", "true");
       if (n.flags & 32) {
         el.setAttribute("aria-expanded", n.flags & 64 ? "true" : "false");
-        el.setAttribute("aria-haspopup", n.role === 21 ? "listbox" : "menu");
+        el.setAttribute("aria-haspopup", n.flags & A11Y.POPUP_LISTBOX ? "listbox" : "menu");
       }
       el.tabIndex = n.flags & 1 ? 0 : -1;
       Object.assign(el.style, { position: "absolute", left: `${r.left + n.x}px`, top: `${r.top + n.y}px`, width: `${n.w}px`, height: `${n.h}px`, opacity: "0", pointerEvents: "none" });
@@ -241,17 +243,17 @@ export class DomUi {
       frag.appendChild(el);
     }
     this.a11yRoot.replaceChildren(frag);
-    this.announce(nodes || []);
     void focus;
   }
 
-  // Statuses (role 26) and alerts (27) are read out through live regions
-  // that stay in the page: the tree's own nodes are rebuilt each commit,
-  // and screen readers announce changes to a region, not new regions.
-  announce(nodes) {
+  // What the app's live regions read out (a11y_announce; level 1 polite,
+  // 2 assertive), through regions that stay in the page: the tree's own
+  // nodes are rebuilt each commit, and screen readers announce changes to a
+  // region, not new regions.
+  announce(level, text) {
     if (!this.live) {
       this.live = {};
-      for (const [k, politeness] of [[26, "polite"], [27, "assertive"]]) {
+      for (const [k, politeness] of [[1, "polite"], [2, "assertive"]]) {
         const el = document.createElement("div");
         el.setAttribute("aria-live", politeness);
         el.setAttribute("aria-atomic", "true");
@@ -261,10 +263,8 @@ export class DomUi {
         this.live[k] = el;
       }
     }
-    for (const k of [26, 27]) {
-      const text = nodes.filter((n) => n.role === k).map((n) => n.label).join(" ");
-      if (this.live[k].textContent !== text) this.live[k].textContent = text;
-    }
+    const el = this.live[level];
+    if (el && el.textContent !== text) el.textContent = text;
   }
 
   cursor(k) { this.canvas.style.cursor = CURSORS[k] || "default"; }
@@ -311,6 +311,7 @@ export class NullUi {
   imePlace() {}
   imeEnd() {}
   a11y() {}
+  announce() {}
   cursor() {}
   title() {}
   openUrl() {}

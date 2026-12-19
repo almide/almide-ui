@@ -188,12 +188,25 @@ Committed and composing text arrives as event 7.
 ### 4.4 `a11y`
 Retained tree, rebuilt by Almide UI after layout:
 `a11y_begin()`, `a11y_node(id, parent, role, x, y, w, h, flags, label_ptr, label_len)`,
-`a11y_value(id, ptr, len)`, `a11y_commit(focus_id)`.
+`a11y_value(id, ptr, len)`, `a11y_announce(level, ptr, len)`,
+`a11y_commit(focus_id)`.
 `a11y_active() -> Int` is 1 while something consumes the tree (the web ARIA
 overlay always; native once an assistive technology connects); Almide UI skips
 building the tree while it is 0.
 Roles `1 window, 2 group, 3 button, 4 text, 5 text field, 6 list, 7 list item, 8 tab, 9 tab list, 10 heading, 11 link, 12 checkbox, 13 image, 14 code editor, 15 switch, 16 slider, 17 dialog, 18 radio button, 19 radio group, 20 progress bar, 21 combo box, 22 list box, 23 option, 24 menu, 25 menu item, 26 status (a polite live region), 27 alert (an assertive one), 28 tooltip`.
-Flags `1 focusable, 2 focused, 4 selected, 8 checked, 16 disabled, 32 opens a popup, 64 popup open`.
+Flags `1 focusable, 2 focused, 4 selected, 8 checked, 16 disabled, 32 opens a popup, 64 popup open`,
+and what the node means, decided by Almide UI (`almide_ui/src/a11y_meaning.almd`):
+`128 offers the click action, 256 offers increment / decrement, 512 has a
+checked state (8 tells which; without 512 an unset 8 says nothing),
+1024 a polite live region, 2048 an assertive one, 4096 its popup (32) is a
+list box (else a menu), 8192 text: the label is the node's content, not a
+name for it` (AccessKit reads it as the value). Hosts map each bit to the
+platform's attribute and decide nothing from the role; the role only picks
+the platform's role.
+`a11y_announce(level, ptr, len)` (before each commit; level `1` polite,
+`2` assertive) is the whole text a live region of that level reads out
+now. A host that keeps page-level live regions (the web) shows it there; a
+native host's AccessKit reads the live nodes instead and ignores it.
 Actions (event 12) `1 click, 2 focus, 3 increment, 4 decrement, 5 scroll into view`.
 
 ### 4.5 `clipboard`
@@ -258,3 +271,5 @@ Changes from version 1:
   the back button as `62`; they no longer send 20–30, turn Back into Escape
   or read the clipboard for the paste shortcut. A handled key types
   nothing. `clipboard_paste()` (§4.5) is new.
+- Accessibility (§4.4, additive): flags 128–8192 carry what a node means,
+  and `a11y_announce` gives the live regions' text.

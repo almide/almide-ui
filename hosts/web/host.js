@@ -279,6 +279,7 @@ export class Host {
         const node = (self.a11yNodes || []).findLast((m) => m.id === Number(id));
         if (node) node.value = self.str(p, n);
       },
+      a11y_announce: (level, p, n) => self.ui.announce(Number(level), self.str(p, n)),
       a11y_commit: (focus) => self.ui.a11y(self.a11yNodes || [], Number(focus)),
     };
 

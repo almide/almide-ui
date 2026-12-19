@@ -1,0 +1,47 @@
+// What an accessibility node means to a screen reader. The hosts map these
+// flag bits onto ARIA or AccessKit one for one (docs/abi.md §4.4); every
+// decision about them is made here.
+
+let CLICKABLE = 128
+let ADJUSTABLE = 256
+let CHECKABLE = 512
+let LIVE_POLITE = 1024
+let LIVE_ASSERTIVE = 2048
+let POPUP_LISTBOX = 4096
+let TEXT = 8192
+
+// Roles, docs/abi.md §4.4.
+let TEXT_ROLE = 4
+let STATUS = 26
+let ALERT = 27
+
+// `state`: the bits the view sets itself (1 focusable, 2 focused,
+// 4 selected, 8 checked, 16 disabled, 32 opens a popup, 64 popup open).
+pub fn flags(role: Int, state: Int) -> Int =
+  state
+  + (if clickable(role) then CLICKABLE else 0)
+  + (if role == 16 then ADJUSTABLE else 0)
+  + (if role == 12 or role == 15 or role == 18 then CHECKABLE else 0)
+  + (if role == STATUS then LIVE_POLITE else 0)
+  + (if role == ALERT then LIVE_ASSERTIVE else 0)
+  + (if role == 21 and int.band(state, 32) != 0 then POPUP_LISTBOX else 0)
+  + (if role == TEXT_ROLE then TEXT else 0)
+
+// Buttons, tabs, links, checkboxes, switches, radio buttons, combo boxes,
+// options and menu items offer the click action.
+fn clickable(role: Int) -> Bool =
+  role == 3 or role == 8 or role == 11 or role == 12 or role == 15 or role == 18
+  or role == 21 or role == 23 or role == 25
+
+// The live level a node's text is read out at: 0 none, 1 polite, 2 assertive.
+pub fn live_level(role: Int) -> Int = if role == STATUS then 1 else if role == ALERT then 2 else 0
+
+// What a live region of one level reads out: its nodes' texts, in order,
+// joined by a space.
+pub fn announcement(texts: List[String]) -> String = {
+  var out = ""
+  for t in texts {
+    if t != "" then out = if out == "" then t else out + " " + t else ()
+  }
+  out
+}

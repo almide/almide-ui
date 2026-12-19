@@ -58,6 +58,11 @@ pub fn a11y_value(id: i64, ptr: i64, len: i64) {
     });
 }
 
+/// What a live region of one level reads out (the web keeps page-level
+/// regions for it). AccessKit reads live regions from the nodes, which carry
+/// the live flags, so a native host keeps nothing.
+pub fn a11y_announce(_level: i64, _ptr: i64, _len: i64) {}
+
 pub fn a11y_commit(focus_id: i64) {
     TREE.with(|t| {
         let mut t = t.borrow_mut();
@@ -87,6 +92,21 @@ pub fn dump_if_requested() {
 
 const ROOT: u64 = u64::MAX;
 
+// a11y_node flag bits (docs/abi.md §4.4)
+const FOCUSABLE: i64 = 1;
+const SELECTED: i64 = 4;
+const CHECKED: i64 = 8;
+const DISABLED: i64 = 16;
+const HAS_POPUP: i64 = 32;
+const POPUP_OPEN: i64 = 64;
+const CLICKABLE: i64 = 128;
+const ADJUSTABLE: i64 = 256;
+const CHECKABLE: i64 = 512;
+const LIVE_POLITE: i64 = 1024;
+const LIVE_ASSERTIVE: i64 = 2048;
+const POPUP_LISTBOX: i64 = 4096;
+const TEXT: i64 = 8192;
+
 fn role_of(r: i64) -> accesskit::Role {
     use accesskit::Role::*;
     match r { 1 => Window, 3 => Button, 4 => Label, 5 => TextInput, 6 => List, 7 => ListItem, 8 => Tab, 9 => TabList, 10 => Heading, 11 => Link, 12 => CheckBox, 13 => Image, 14 => MultilineTextInput, 15 => Switch, 16 => Slider, 17 => Dialog, 18 => RadioButton, 19 => RadioGroup, 20 => ProgressIndicator, 21 => ComboBox, 22 => ListBox, 23 => ListBoxOption, 24 => Menu, 25 => MenuItem, 26 => Status, 27 => Alert, 28 => Tooltip, _ => GenericContainer }
@@ -105,28 +125,25 @@ pub fn tree_update(scale: f64, title: &str) -> accesskit::TreeUpdate {
             let mut node = Node::new(role_of(n.role));
             let (x, y, w, h) = n.rect;
             node.set_bounds(Rect { x0: x * scale, y0: y * scale, x1: (x + w) * scale, y1: (y + h) * scale });
-            // AccessKit reads a Label's text from its value (screen readers got
-            // nothing for plain text when it was the label)
-            if n.role == 4 {
-                let text = n.value.clone().filter(|v| !v.is_empty()).unwrap_or_else(|| n.label.clone());
-                if !text.is_empty() { node.set_value(text); }
-            } else {
-                if !n.label.is_empty() { node.set_label(n.label.clone()); }
-                if let Some(v) = &n.value { node.set_value(v.clone()); }
+            // AccessKit reads a text's content from its value
+            if n.flags & TEXT != 0 {
+                if !n.label.is_empty() { node.set_value(n.label.clone()); }
+            } else if !n.label.is_empty() {
+                node.set_label(n.label.clone());
             }
-            if n.flags & 1 != 0 { node.add_action(Action::Focus); }
-            if matches!(n.role, 3 | 8 | 11 | 12 | 15 | 18 | 21 | 23 | 25) { node.add_action(Action::Click); }
-            if n.role == 16 { node.add_action(Action::Increment); node.add_action(Action::Decrement); }
-            if n.flags & 8 != 0 { node.set_toggled(Toggled::True); } else if matches!(n.role, 12 | 15 | 18) { node.set_toggled(Toggled::False); }
-            // statuses and alerts are live regions: their changes are read out
-            if n.role == 26 { node.set_live(accesskit::Live::Polite); }
-            if n.role == 27 { node.set_live(accesskit::Live::Assertive); }
-            if n.flags & 4 != 0 { node.set_selected(true); }
-            if n.flags & 16 != 0 { node.set_disabled(); }
-            // a control with a popup (dropdown, menu button): open or not
-            if n.flags & 32 != 0 {
-                node.set_expanded(n.flags & 64 != 0);
-                node.set_has_popup(if n.role == 21 { accesskit::HasPopup::Listbox } else { accesskit::HasPopup::Menu });
+            if let Some(v) = n.value.as_ref().filter(|v| n.flags & TEXT == 0 || !v.is_empty()) { node.set_value(v.clone()); }
+            if n.flags & FOCUSABLE != 0 { node.add_action(Action::Focus); }
+            if n.flags & CLICKABLE != 0 { node.add_action(Action::Click); }
+            if n.flags & ADJUSTABLE != 0 { node.add_action(Action::Increment); node.add_action(Action::Decrement); }
+            if n.flags & CHECKABLE != 0 { node.set_toggled(if n.flags & CHECKED != 0 { Toggled::True } else { Toggled::False }); }
+            else if n.flags & CHECKED != 0 { node.set_toggled(Toggled::True); }
+            if n.flags & LIVE_POLITE != 0 { node.set_live(accesskit::Live::Polite); }
+            if n.flags & LIVE_ASSERTIVE != 0 { node.set_live(accesskit::Live::Assertive); }
+            if n.flags & SELECTED != 0 { node.set_selected(true); }
+            if n.flags & DISABLED != 0 { node.set_disabled(); }
+            if n.flags & HAS_POPUP != 0 {
+                node.set_expanded(n.flags & POPUP_OPEN != 0);
+                node.set_has_popup(if n.flags & POPUP_LISTBOX != 0 { accesskit::HasPopup::Listbox } else { accesskit::HasPopup::Menu });
             }
             nodes.push((NodeId(n.id as u64), node));
         }

@@ -178,6 +178,11 @@ release. The release workflow takes the release notes from this file.
   a key held with ctrl or meta types nothing. Paste asks the host for the
   clipboard (`clipboard_paste`). Apps' `on_key` codes do not change. On the
   web, Space now activates a focused button as it does natively.
+- **Accessibility meaning is decided once.** Almide UI sets flag bits on
+  each accessibility node (offers click, adjustable, has a checked state,
+  live and its politeness, a list box popup, plain text) and gives the live
+  regions' text with `a11y_announce`; the web's ARIA overlay and AccessKit
+  only map the bits (docs/abi.md §4.4).
 
 ## 0.2.0 — 2026-10-05
 

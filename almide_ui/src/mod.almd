@@ -17,6 +17,7 @@ import self.host.clipboard as clip
 import self.host.file as file
 import self.host.a11y as a11y
 import self.keys as keys
+import self.a11y_meaning as meaning
 
 // An app: its view (called whenever the UI is redrawn) and handlers for
 // what views do not handle themselves. Build it with `app(view)` and the
@@ -629,6 +630,8 @@ fn emit_a11y() -> Unit = {
   let elapsed = frame_time - a11y_values_at
   let refresh = elapsed >= A11Y_VALUE_MS or elapsed < 0.0 or focus_key != a11y_values_focus
   var fresh: List[(String, String)] = []
+  var polite: List[String] = []
+  var assertive: List[String] = []
   a11y.a11y_begin()
   for i in 0..<list.len(frame_views) {
     let vw = frame_views[i]
@@ -639,8 +642,10 @@ fn emit_a11y() -> Unit = {
       let label = if vw.label != "" then vw.label else vw.content
       let lb = bytes.from_string(label)
       let focused_flag = if vw.focusable and vw.key != "" and vw.key == focus_key then 2 else 0
-      let flags = (if vw.focusable then 1 else 0) + focused_flag + vw.states
+      let flags = meaning.flags(role, (if vw.focusable then 1 else 0) + focused_flag + vw.states)
       a11y.a11y_node(i + 1, 0, role, r.x, r.y, r.w, r.h, flags, ffi.region(lb))
+      let live = meaning.live_level(role)
+      if live == 1 then list.push(polite, label) else if live == 2 then list.push(assertive, label) else ()
       let id = vw.key + "\u{1}" + label
       let val = if refresh then vw.value() else cached_value(id)
       if refresh and val != "" then list.push(fresh, (id, val)) else ()
@@ -650,6 +655,10 @@ fn emit_a11y() -> Unit = {
       } else ()
     } else ()
   }
+  let pb = bytes.from_string(meaning.announcement(polite))
+  a11y.a11y_announce(1, ffi.region(pb))
+  let ab = bytes.from_string(meaning.announcement(assertive))
+  a11y.a11y_announce(2, ffi.region(ab))
   a11y.a11y_commit(find_key(focus_key) + 1)
   if refresh then {
     a11y_cache = fresh
