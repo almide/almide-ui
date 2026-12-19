@@ -607,7 +607,8 @@ pub fn android_prefs(vm: *mut std::ffi::c_void, activity: *mut std::ffi::c_void)
 }
 
 /// iOS: the user's display preferences as event 11's `b` — 1 Reduce Motion,
-/// 2 Increase Contrast, + 256 × the Dynamic Type text size in % (Large = 100).
+/// 2 Increase Contrast, + 256 × (1000 + the Dynamic Type category's index,
+/// 0 XS … 11 AccessibilityXXXL). What size a category means is Almide UI's.
 #[cfg(target_os = "ios")]
 pub fn ios_prefs() -> i64 {
     use objc2::runtime::AnyObject;
@@ -616,23 +617,22 @@ pub fn ios_prefs() -> i64 {
         fn UIAccessibilityIsReduceMotionEnabled() -> bool;
         fn UIAccessibilityDarkerSystemColorsEnabled() -> bool;
     }
-    // UIKit's body text size for each category ("UICTContentSizeCategoryXL"
-    // and so on) against Large's 17 pt.
-    const SIZES: [(&str, i64); 12] = [
-        ("XS", 82), ("S", 88), ("M", 94), ("L", 100), ("XL", 112), ("XXL", 124), ("XXXL", 135),
-        ("AccessibilityM", 165), ("AccessibilityL", 194), ("AccessibilityXL", 235),
-        ("AccessibilityXXL", 276), ("AccessibilityXXXL", 312),
+    // UIKit's categories ("UICTContentSizeCategoryXL" and so on), in order
+    const CATEGORIES: [&str; 12] = [
+        "XS", "S", "M", "L", "XL", "XXL", "XXXL",
+        "AccessibilityM", "AccessibilityL", "AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL",
     ];
-    let pct = unsafe {
+    let category = unsafe {
         let app: *mut AnyObject = msg_send![class!(UIApplication), sharedApplication];
         let c: *mut AnyObject = msg_send![app, preferredContentSizeCategory];
         let p: *const std::ffi::c_char = if c.is_null() { std::ptr::null() } else { msg_send![c, UTF8String] };
         if p.is_null() { None } else { Some(std::ffi::CStr::from_ptr(p).to_string_lossy().into_owned()) }
     }
-    .and_then(|c| SIZES.iter().find(|(n, _)| c.strip_prefix("UICTContentSizeCategory") == Some(*n)).map(|(_, v)| *v))
-    .unwrap_or(100);
+    .and_then(|c| CATEGORIES.iter().position(|n| c.strip_prefix("UICTContentSizeCategory") == Some(*n)));
     let (motion, contrast) = unsafe { (UIAccessibilityIsReduceMotionEnabled(), UIAccessibilityDarkerSystemColorsEnabled()) };
-    motion as i64 | (contrast as i64) << 1 | pct << 8
+    // no category: 0, the normal size
+    let size = category.map_or(0, |i| 1000 + i as i64);
+    motion as i64 | (contrast as i64) << 1 | size << 8
 }
 
 /// Desktop: the user's display preferences as event 11's `b` — 1 reduce

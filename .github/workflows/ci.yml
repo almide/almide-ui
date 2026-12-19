@@ -47,9 +47,13 @@ jobs:
       - name: Indic shaping matches HarfBuzz (tests/shaping/indic.txt)
         working-directory: almide_ui
         run: ../tools/almide test src/indic_test.almd --target wasm
+      - name: what hosts no longer decide (keys, accessibility flags, file bodies, the test runner)
+        working-directory: almide_ui
+        run: |
+          for t in keys a11y_meaning file_body script; do ../tools/almide test src/${t}_test.almd && ../tools/almide test src/${t}_test.almd --target wasm; done
       - name: playground units
         working-directory: apps/playground
-        run: ../../tools/almide test src/deflate_test.almd && ../../tools/almide test src/zip_test.almd
+        run: ../../tools/almide test src/deflate_test.almd && ../../tools/almide test src/zip_test.almd && ../../tools/almide test src/rust_view_test.almd
       - name: the Almide UI CLI
         working-directory: cli
         run: ../tools/almide check

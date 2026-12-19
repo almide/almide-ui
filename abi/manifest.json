@@ -581,6 +581,10 @@
     "Int",
     "Int",
     "Int",
+    "Int",
+    "Int",
+    "Int",
+    "Int",
     "Int"
    ],
    "ret": "Int"

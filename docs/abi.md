@@ -72,7 +72,7 @@ events, calling `almide_ui_event`.
 | 8 | focus | 0 lost / 1 gained | – | – | – | – | – | 0 |
 | 9 | lifecycle | 0 paused / 1 resumed / 2 low memory / 3 will terminate | – | – | – | – | – | 0 |
 | 10 | async result | request id (§4.6, §4.7) | status | – | – | – | – | 0 |
-| 11 | appearance | 0 light / 1 dark, + 2 × the on-screen keyboard's height (logical px, included in safe bottom) | preferences: 1 reduce motion, 2 more contrast, + 256 × text scale in % (0: 100) | safe top | safe right | safe bottom | safe left | 0 |
+| 11 | appearance | 0 light / 1 dark, + 2 × the on-screen keyboard's height (logical px, included in safe bottom) | preferences: 1 reduce motion, 2 more contrast, + 256 × text scale in % (0: 100) or, from iOS, 256 × (1000 + the Dynamic Type category: 0 XS … 6 XXXL, 7 AccessibilityM … 11 AccessibilityXXXL) | safe top | safe right | safe bottom | safe left | 0 |
 | 12 | a11y action | node id | action (§4.4) | – | – | – | – | 1 = handled |
 | 13 | script (test hosts, §2.3) | 0 load a test / 1 load a script / 2 step | – | – | – | – | – | 2: the next action |
 
@@ -274,7 +274,9 @@ The web host implements it with the compiler wasm in a Worker
 (`apps/playground/native/runner.rs`). Requests answer as event 10; hosts
 send codes, and the playground words them and picks the limits:
 
-* `runner_run(files, entry, timeout_ms, hang_ms)`: compiling, and again
+* `runner_run(files, entry, data, stdin, timeout_ms, hang_ms)`: `files` are
+  the sources (`{name: text}`), `data` the files the program can open,
+  `stdin` its input; the playground decides which tab is which. Compiling, and again
   running, is stopped after `timeout_ms` (0: no limit; a native host cannot
   stop a compile). A GUI program that has not answered for `hang_ms` is
   reported once (status 104; a native host's GUI programs run each event on
@@ -327,3 +329,6 @@ Changes from version 1:
   file name before the contents on every host (§4.7).
 - `runner_run` takes the limits; hang reports and failures are codes (§4.8).
 - Event 13 and `sys.script_note` run tests and scripts in the app (§2.3).
+- Event 11: iOS sends its Dynamic Type category, not a size (§2).
+- `runner_run` gets the program's data files and standard input apart from
+  its sources (§4.8).

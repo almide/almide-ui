@@ -22,7 +22,7 @@ fn runner_check(files: Region, entry: Region) -> Int = _
 
 @extern(wasm, "runner", "runner_run")
 @extern(rust, "crate::playground_abi", "runner_run")
-fn runner_run(files: Region, entry: Region, timeout_ms: Int, hang_ms: Int) -> Int = _
+fn runner_run(files: Region, entry: Region, data: Region, stdin: Region, timeout_ms: Int, hang_ms: Int) -> Int = _
 
 @extern(wasm, "runner", "runner_rust")
 @extern(rust, "crate::playground_abi", "runner_rust")

@@ -14,8 +14,8 @@ pub fn runner_check(files_ptr: *mut u8, files_len: usize, entry_ptr: *mut u8, en
     crate::runner::runner_check(files_ptr as i64, files_len as i64, entry_ptr as i64, entry_len as i64)
 }
 
-pub fn runner_run(files_ptr: *mut u8, files_len: usize, entry_ptr: *mut u8, entry_len: usize, timeout_ms: i64, hang_ms: i64) -> i64 {
-    crate::runner::runner_run(files_ptr as i64, files_len as i64, entry_ptr as i64, entry_len as i64, timeout_ms, hang_ms)
+pub fn runner_run(files_ptr: *mut u8, files_len: usize, entry_ptr: *mut u8, entry_len: usize, data_ptr: *mut u8, data_len: usize, stdin_ptr: *mut u8, stdin_len: usize, timeout_ms: i64, hang_ms: i64) -> i64 {
+    crate::runner::runner_run(files_ptr as i64, files_len as i64, entry_ptr as i64, entry_len as i64, data_ptr as i64, data_len as i64, stdin_ptr as i64, stdin_len as i64, timeout_ms, hang_ms)
 }
 
 pub fn runner_rust(files_ptr: *mut u8, files_len: usize, entry_ptr: *mut u8, entry_len: usize) -> i64 {

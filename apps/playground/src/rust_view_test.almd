@@ -1,0 +1,21 @@
+// The Rust view's order (rust_view.almd), as the compiler crate's test had it.
+
+import self.rust_view as rv
+
+test "runtime blocks move after the program" {
+  let code = "#![allow(dead_code)]\n#[allow(unused)]\nmod almide_str_block {\n    fn a() { let s = \"}\"; }\n}\nfn main() {\n}\n"
+  let out = rv.program_first(code)
+  let main_at = string.index_of(out, "fn main") ?? -1
+  let block_at = string.index_of(out, "mod almide_str_block") ?? -1
+  assert(main_at >= 0 and main_at < block_at)
+  assert(string.contains(out, "let s = \"}\";"))
+}
+
+test "an unclosed block leaves the code alone" {
+  assert_eq(rv.program_first("mod almide_x {\nfn main() {}\n"), "mod almide_x {\nfn main() {}\n")
+}
+
+test "braces in strings, chars and comments do not count" {
+  assert_eq(rv.brace_delta("fn a() { let s = \"{\"; let c = '{'; // {"), 1)
+  assert_eq(rv.brace_delta("}"), -1)
+}

@@ -201,6 +201,11 @@ release. The release workflow takes the release notes from this file.
   and `prefer` steps go to the app directly instead of through the
   browser. The runner is in every app's wasm: about 10 KB, and the
   budgets are todo 196 KB and gallery 222 KB.
+- The Playground decides which tab is the program's input and which are
+  its data files, and orders the generated Rust for the Rust view itself
+  (`apps/playground/src/rust_view.almd`); the compiler crate returns the
+  code as generated. iOS reports the Dynamic Type category and Almide UI
+  decides the text size it means.
 
 ## 0.2.0 — 2026-10-05
 
