@@ -20,8 +20,11 @@ mod imp {
         rfd::FileDialog::new().set_file_name(name).save_file()
     }
 
-    pub fn open_dialog() -> Option<PathBuf> {
-        rfd::FileDialog::new().pick_file()
+    pub fn open_dialog(accept: &str) -> Option<PathBuf> {
+        let exts = super::accept_extensions(accept);
+        let dialog = rfd::FileDialog::new();
+        let dialog = if exts.is_empty() { dialog } else { dialog.add_filter("", &exts) };
+        dialog.pick_file()
     }
 
     pub struct Keychain(keyring::Entry);
@@ -57,7 +60,7 @@ mod imp {
         Some(downloads.join(name))
     }
 
-    pub fn open_dialog() -> Option<PathBuf> { None }
+    pub fn open_dialog(_accept: &str) -> Option<PathBuf> { None }
 
     /// Android: the app sandbox already keeps its files private; secrets use them.
     #[cfg(target_os = "android")]
@@ -96,11 +99,28 @@ pub type Done = Box<dyn FnOnce(i64, Vec<u8>) + Send>;
 #[cfg(any(target_os = "android", target_os = "ios"))]
 pub fn mobile_save(name: &str, data: &[u8], downloads: &std::path::Path, done: Done) { mobile::save(name, data, downloads, done) }
 
-/// Phones: a file the user picks, its bytes. iOS: the document picker;
+/// Phones: a file the user picks, as a file_open body (`file_body`). iOS:
+/// the document picker, text documents when `accept` names a `text/` type;
 /// Android: the system picker (ACTION_OPEN_DOCUMENT) through
-/// dev.almide.ui.PickerActivity.
+/// dev.almide.ui.PickerActivity, any file.
 #[cfg(any(target_os = "android", target_os = "ios"))]
-pub fn mobile_open(done: Done) { mobile::open(done) }
+pub fn mobile_open(accept: &str, done: Done) { mobile::open(accept, done) }
+
+/// A file_open result body (docs/abi.md §4.7): the name's length as a
+/// little-endian u32, the name (UTF-8), then the file's bytes.
+pub fn file_body(name: &str, data: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(4 + name.len() + data.len());
+    out.extend_from_slice(&(name.len() as u32).to_le_bytes());
+    out.extend_from_slice(name.as_bytes());
+    out.extend_from_slice(data);
+    out
+}
+
+/// The extensions (without the dot) in an HTML-style `accept` list
+/// (".txt,.md,text/*"); MIME types are left out.
+pub fn accept_extensions(accept: &str) -> Vec<String> {
+    accept.split(',').map(str::trim).filter_map(|a| a.strip_prefix('.')).filter(|e| !e.is_empty()).map(str::to_string).collect()
+}
 
 /// Android: AccessKit for TalkBack, on NativeActivity's content view. The
 /// handlers run on Android's UI thread; the host answers through its event
@@ -243,7 +263,7 @@ mod mobile {
     /// The system picker through dev.almide.ui.PickerActivity (in the app's
     /// dex, from almide_ui/android): a NativeActivity cannot receive an
     /// activity result, so that activity takes it and calls `picked`.
-    pub fn open(done: super::Done) {
+    pub fn open(_accept: &str, done: super::Done) {
         // a second request replaces the first, which is cancelled
         if let Some(prev) = PENDING.lock().unwrap().replace(done) { prev(499, Vec::new()) }
         let started = with_env(|env, act| {
@@ -275,9 +295,11 @@ mod mobile {
     /// PickerActivity.picked(status, name, data): 200 with the file, 499
     /// cancelled, 0 with the reason.
     extern "system" fn picked<'local>(mut env: jni::JNIEnv<'local>, _cls: jni::objects::JClass<'local>, status: jni::sys::jint,
-                                      _name: jni::objects::JString<'local>, data: jni::objects::JByteArray<'local>) {
+                                      name: jni::objects::JString<'local>, data: jni::objects::JByteArray<'local>) {
         let bytes = env.convert_byte_array(&data).unwrap_or_default();
-        if let Some(done) = PENDING.lock().unwrap().take() { done(status as i64, bytes) }
+        let name: String = if name.is_null() { String::new() } else { env.get_string(&name).map(Into::into).unwrap_or_default() };
+        let body = if status == 200 { crate::file_body(&name, &bytes) } else { bytes };
+        if let Some(done) = PENDING.lock().unwrap().take() { done(status as i64, body) }
     }
 }
 
@@ -380,9 +402,12 @@ mod mobile {
                 let Some(done) = PICKED.lock().unwrap().take() else { return };
                 let url: *mut AnyObject = unsafe { msg_send![urls, firstObject] };
                 let path = if url.is_null() { None } else { rust_string(unsafe { msg_send![url, path] }) };
-                match path.map(|p| std::fs::read(p)) {
-                    Some(Ok(b)) => done(200, b),
-                    Some(Err(e)) => done(0, e.to_string().into_bytes()),
+                match path.map(|p| (std::fs::read(&p), p)) {
+                    Some((Ok(b), p)) => {
+                        let name = std::path::Path::new(&p).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                        done(200, crate::file_body(&name, &b))
+                    }
+                    Some((Err(e), _)) => done(0, e.to_string().into_bytes()),
                     None => done(499, Vec::new()),
                 }
             }
@@ -394,11 +419,12 @@ mod mobile {
         }
     );
 
-    pub fn open(done: super::Done) {
+    pub fn open(accept: &str, done: super::Done) {
         let Some(over) = root() else { return done(0, b"no window to present the picker over".to_vec()) };
         *PICKED.lock().unwrap() = Some(done);
+        let kind = if accept.split(',').any(|a| a.trim().starts_with("text/")) { "public.text" } else { "public.item" };
         unsafe {
-            let types: *mut AnyObject = msg_send![class!(NSArray), arrayWithObject: ns_string("public.text")];
+            let types: *mut AnyObject = msg_send![class!(NSArray), arrayWithObject: ns_string(kind)];
             let picker: *mut AnyObject = msg_send![class!(UIDocumentPickerViewController), alloc];
             // the import mode (a copy in the app's sandbox): UIDocumentPickerModeImport = 0
             let picker: *mut AnyObject = msg_send![picker, initWithDocumentTypes: types, inMode: 0usize];
@@ -417,7 +443,8 @@ mod mobile {
 pub fn save_dialog(name: &str, downloads: &std::path::Path) -> Option<PathBuf> { imp::save_dialog(name, downloads) }
 
 /// A file the user picks (None: cancelled, or no picker on this platform).
-pub fn open_dialog() -> Option<PathBuf> { imp::open_dialog() }
+/// `accept`: an HTML-style list; the dialog shows its extensions.
+pub fn open_dialog(accept: &str) -> Option<PathBuf> { imp::open_dialog(accept) }
 
 /// Android: the window's insets in physical px (left, top, right, bottom) —
 /// system bars, display cutout and the soft keyboard — and how far the

@@ -9,8 +9,8 @@
 import ffi
 
 @extern(wasm, "file", "file_open")
-@extern(rust, "crate::file", "file_open")
-fn file_open(kind: Int) -> Int = _
+@extern(rust, "crate::almide_ui_abi", "file_open")
+fn file_open(kind: Int, accept: Region) -> Int = _
 
 @extern(wasm, "file", "file_save")
 @extern(rust, "crate::almide_ui_abi", "file_save")

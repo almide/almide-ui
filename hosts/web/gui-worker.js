@@ -25,7 +25,7 @@ class RemoteUi {
   openUrl(s) { post({ t: "ui", op: "openUrl", args: [s] }); }
   clipboard(s) { post({ t: "ui", op: "clipboard", args: [s] }); }
   fileSave(id, name, bytes) { post({ t: "ui", op: "fileSave", args: [id, name, bytes] }); }
-  fileOpen(id, kind) { post({ t: "ui", op: "fileOpen", args: [id, kind] }); }
+  fileOpen(id, kind, accept) { post({ t: "ui", op: "fileOpen", args: [id, kind, accept] }); }
 }
 
 // Resource limits for untrusted programs.

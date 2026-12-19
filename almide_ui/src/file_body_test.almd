@@ -1,0 +1,29 @@
+// almide_ui.file_body: the file_open result body (docs/abi.md §4.7).
+
+import self.file_body as fb
+
+fn body(name: String, data: String) -> Bytes = {
+  let n = bytes.from_string(name)
+  let k = bytes.len(n)
+  var out = bytes.from_list([k % 256, (k / 256) % 256, 0, 0])
+  out = bytes.from_list(bytes.to_list(out) + bytes.to_list(n) + bytes.to_list(bytes.from_string(data)))
+  out
+}
+
+test "the name and the contents come apart" {
+  let b = body("notes.txt", "hello")
+  assert_eq(fb.name(b), "notes.txt")
+  assert_eq(bytes.to_string_lossy(fb.contents(b)), "hello")
+}
+
+test "an empty file keeps its name" {
+  let b = body("empty.txt", "")
+  assert_eq(fb.name(b), "empty.txt")
+  assert_eq(bytes.len(fb.contents(b)), 0)
+}
+
+test "a body too short for a name is all contents" {
+  let b = bytes.from_string("ab")
+  assert_eq(fb.name(b), "")
+  assert_eq(bytes.to_string_lossy(fb.contents(b)), "ab")
+}

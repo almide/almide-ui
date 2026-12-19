@@ -98,6 +98,10 @@ pub fn http_send(id: i64, body_ptr: *mut u8, body_len: usize) {
     crate::net::http_send(id, body_ptr as i64, body_len as i64)
 }
 
+pub fn file_open(kind: i64, accept_ptr: *mut u8, accept_len: usize) -> i64 {
+    crate::file::file_open(kind, accept_ptr as i64, accept_len as i64)
+}
+
 pub fn file_save(name_ptr: *mut u8, name_len: usize, data_ptr: *mut u8, data_len: usize) -> i64 {
     crate::file::file_save(name_ptr as i64, name_len as i64, data_ptr as i64, data_len as i64)
 }

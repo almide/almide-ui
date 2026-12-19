@@ -183,6 +183,11 @@ release. The release workflow takes the release notes from this file.
   live and its politeness, a list box popup, plain text) and gives the live
   regions' text with `a11y_announce`; the web's ARIA overlay and AccessKit
   only map the bits (docs/abi.md §4.4).
+- **`almide_ui.open_file(accept)`**: the app says which file types the
+  picker offers (the web no longer offers the playground's list to every
+  app). Every host answers with the file's name and contents
+  (`opened_file_name`, `opened_file_contents`); natively the body used to
+  be the contents alone. `open_text_file()` is `open_file` for text.
 
 ## 0.2.0 — 2026-10-05
 

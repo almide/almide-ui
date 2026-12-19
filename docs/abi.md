@@ -232,8 +232,18 @@ event data buffer.
   event-10s with `status = 1000 + http status` per chunk and the final one
   with the plain status (`0` and the error text if the request failed).
   `http_cancel(id)` aborts a request; nothing more is delivered for it.
-* `file_open(kind) -> Int` (system picker; `kind` 0 text), `file_save(name_ptr,
-  name_len, ptr, len) -> Int`.
+* `file_open(kind, accept_ptr, accept_len) -> Int`: the system picker.
+  `kind` is `0` (a file, read whole). `accept` is the app's list of file
+  types in the form of HTML's `accept` attribute (`.csv,.json,text/*`; empty:
+  any file). The web passes it to the picker as it is; desktop dialogs show
+  its extensions (all files when it lists none); iOS offers text documents
+  when it names a `text/` type, else any document; Android's picker offers
+  any file. The result body (status 200) is the same bytes on every host:
+  the file name's length in bytes as a little-endian u32, the name (UTF-8,
+  no directory), then the file's contents. `499`: cancelled; `0`: failed,
+  the body is why.
+* `file_save(name_ptr, name_len, ptr, len) -> Int`; the body of a 200 is the
+  path it was saved to (empty on the web).
 
 ### 4.8 `runner` — the playground's compiler service (app-specific)
 Defined in `apps/playground/docs/runner.md`; the web host implements it with
@@ -273,3 +283,5 @@ Changes from version 1:
   nothing. `clipboard_paste()` (§4.5) is new.
 - Accessibility (§4.4, additive): flags 128–8192 carry what a node means,
   and `a11y_announce` gives the live regions' text.
+- `file_open` takes the app's `accept` list, and its result body carries the
+  file name before the contents on every host (§4.7).
