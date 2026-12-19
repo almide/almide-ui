@@ -91,7 +91,13 @@ pub fn unquote(arg: String) -> String =
     string.replace(string.replace(string.slice(arg, 1, string.len(arg) - 1), "\\\"", "\""), "\\n", "\n")
   else arg
 
-fn num(s: String, d: Float) -> Float = match float.parse(s) { ok(v) => v, err(_) => d }
+fn num(s: String, d: Float) -> Float = {
+  // scripts' numbers: whole, maybe negative (float.parse would add its
+  // tables to every app)
+  let neg = string.starts_with(s, "-")
+  let n = digits(if neg then string.slice(s, 1, string.len(s)) else s)
+  if n < 0 then d else if neg then 0.0 - float.from(n) else float.from(n)
+}
 
 fn nums(arg: String) -> List[Float] = {
   var out: List[Float] = []
@@ -103,13 +109,22 @@ fn nth(xs: List[Float], i: Int, d: Float) -> Float = if i < list.len(xs) then xs
 
 // ── Keys: "Enter", "Shift+Tab", "Ctrl+A", "Cmd+Z" as the codes hosts send ──
 
+// (kept as two lists, not an if chain: it is in every app's wasm)
+let KEY_NAMES = ["Enter", "Tab", "Backspace", "Delete", "Escape", "Left", "Right", "Up", "Down", "Home", "End", "PageUp", "PageDown", "Space", "F10", "Menu", "Back"]
+let KEY_CODES = [1, 2, 3, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17, 60, 49, 61, 62]
+let MOD_NAMES = ["Shift", "Ctrl", "Alt", "Cmd", "Meta"]
+let MOD_BITS = [1, 2, 4, 8, 8]
+
+fn lookup(names: List[String], values: List[Int], name: String, d: Int) -> Int = {
+  var v = d
+  for i in 0..<list.len(names) { if names[i] == name then v = values[i] else () }
+  v
+}
+
 pub fn key_mods(spec: String) -> Int = {
   var m = 0
   let parts = string.split(spec, "+")
-  for i in 0..<(list.len(parts) - 1) {
-    let p = parts[i]
-    m = m + (if p == "Shift" then 1 else if p == "Ctrl" then 2 else if p == "Alt" then 4 else if p == "Cmd" or p == "Meta" then 8 else 0)
-  }
+  for i in 0..<(list.len(parts) - 1) { m = m + lookup(MOD_NAMES, MOD_BITS, parts[i], 0) }
   m
 }
 
@@ -117,15 +132,26 @@ pub fn key_mods(spec: String) -> Int = {
 pub fn key_code(spec: String) -> Int = {
   let parts = string.split(spec, "+")
   let name = parts[list.len(parts) - 1]
-  if name == "Enter" then 1 else if name == "Tab" then 2 else if name == "Backspace" then 3
-  else if name == "Delete" then 4 else if name == "Escape" then 5
-  else if name == "Left" then 10 else if name == "Right" then 11 else if name == "Up" then 12
-  else if name == "Down" then 13 else if name == "Home" then 14 else if name == "End" then 15
-  else if name == "PageUp" then 16 else if name == "PageDown" then 17
-  else if name == "Space" then 60 else if name == "F10" then 49 else if name == "Menu" then 61
-  else if name == "Back" then 62
-  else if string.len(name) == 1 then 1000 + (string.to_codepoint(string.to_lower(name)) ?? 0)
+  let named = lookup(KEY_NAMES, KEY_CODES, name, -1)
+  if named >= 0 then named
+  else if bytes.len(bytes.from_string(name)) == 1 then {
+    // one ASCII character, as a key without Shift types it
+    let c = bytes.get(bytes.from_string(name), 0) ?? 0
+    1000 + (if c >= 65 and c <= 90 then c + 32 else c)
+  }
   else -1
+}
+
+// A whole number written in ASCII digits; -1 if it is not one.
+fn digits(w: String) -> Int = {
+  let b = bytes.from_string(w)
+  var n = 0
+  var whole = bytes.len(b) > 0
+  for i in 0..<bytes.len(b) {
+    let c = bytes.get(b, i) ?? 0
+    if c >= 48 and c <= 57 then n = n * 10 + c - 48 else whole = false
+  }
+  if whole then n else -1
 }
 
 // `prefer` words as event 11's b; -1 if one is unknown.
@@ -136,9 +162,9 @@ pub fn prefs(words: String) -> Int = {
     if w == "" then ()
     else if w == "reduce-motion" then b = int.bor(b, 1)
     else if w == "more-contrast" then b = int.bor(b, 2)
-    else match int.parse(string.replace(w, "%", "")) {
-      ok(pct) => { b = int.bor(b, pct * 256) },
-      err(_) => { bad = true },
+    else {
+      let pct = digits(string.replace(w, "%", ""))
+      if pct < 0 then bad = true else b = int.bor(b, pct * 256)
     }
   }
   if bad then -1 else b

@@ -199,7 +199,8 @@ release. The release workflow takes the release notes from this file.
   there yet is waited for (5 s), one off the screen is scrolled to, and
   `see` / `not` wait for requests and then up to 5 s. On the web, `key`
   and `prefer` steps go to the app directly instead of through the
-  browser.
+  browser. The runner is in every app's wasm: about 10 KB, and the
+  budgets are todo 196 KB and gallery 222 KB.
 
 ## 0.2.0 — 2026-10-05
 
