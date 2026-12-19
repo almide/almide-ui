@@ -15,6 +15,7 @@ import self.host.runner as runner
 import self.visual as visual
 import self.deflate as deflate
 import self.zip as zip
+import self.rust_view as rust_view_text
 import almide_ui.host.file as file
 
 let ENTRY = "main.almd"
@@ -163,10 +164,26 @@ pub fn files() -> List[(String, String)] = {
   out_files
 }
 
-pub fn files_json() -> String = {
+// The tab a program reads as its standard input; every other tab that is
+// not Almide source is a data file it can open.
+let STDIN_TAB = "stdin.txt"
+
+fn is_source(name: String) -> Bool = string.ends_with(name, ".almd")
+
+fn json_of(keep: (String) -> Bool) -> String = {
   var pairs: List[(String, Value)] = []
-  for (n, t) in files() { list.push(pairs, (n, value.string(t))) }
+  for (n, t) in files() { if keep(n) then list.push(pairs, (n, value.string(t))) else () }
   json.stringify(value.object(pairs))
+}
+
+// The sources the compiler sees: { name: text }.
+pub fn files_json() -> String = json_of((n) => is_source(n))
+// The data files a run can open.
+fn data_json() -> String = json_of((n) => not is_source(n) and n != STDIN_TAB)
+fn stdin_text() -> String = {
+  var s = ""
+  for (n, t) in files() { if n == STDIN_TAB then s = t else () }
+  s
 }
 
 pub fn current() -> ed.Editor = tabs[active].ed
@@ -267,7 +284,9 @@ pub fn run() -> Unit = {
     clear_output()
     let fj = bytes.from_string(files_json())
     let en = bytes.from_string(ENTRY)
-    run_id = runner.runner_run(ffi.region(fj), ffi.region(en), RUN_TIMEOUT_MS, HANG_REPORT_MS)
+    let db = bytes.from_string(data_json())
+    let sb = bytes.from_string(stdin_text())
+    run_id = runner.runner_run(ffi.region(fj), ffi.region(en), ffi.region(db), ffi.region(sb), RUN_TIMEOUT_MS, HANG_REPORT_MS)
     running = true
     compile_ms = -1
     run_ms = -1
@@ -433,7 +452,7 @@ pub fn on_result(id: Int, code: Int, body: Bytes) -> Unit = {
     else if code == 500 then finish_run(false, text)
     else ()
   } else if id == check_id and code == 200 then apply_diagnostics(text)
-  else if id == rust_id then rust_view = ed.set_text(rust_view, if code == 200 then text else "// " + field_str(text, "error"))
+  else if id == rust_id then rust_view = ed.set_text(rust_view, if code == 200 then rust_view_text.program_first(text) else "// " + field_str(text, "error"))
   else if id == ast_id then ast_view = ed.set_text(ast_view, if code == 200 then text else "// " + field_str(text, "error"))
   else ()
 }

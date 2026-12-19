@@ -1,0 +1,72 @@
+// The Rust view shows the program before the runtime the emitter inlines.
+// Since Almide v0.69.0 the generated source opens with `mod almide_*`
+// runtime blocks (hundreds of lines), so the user's code was off screen.
+// Each such block at the top level, with the attribute lines right above
+// it, moves to the end, in order. Display only: when the braces cannot be
+// followed (a block never closes), the code is shown as it was.
+
+fn is_runtime_head(line: String) -> Bool =
+  (string.starts_with(line, "mod almide_") or string.starts_with(line, "pub mod almide_")
+   or (string.starts_with(line, "#[") and string.contains(line, "mod almide_")))
+  and string.contains(line, "{")
+
+pub fn program_first(code: String) -> String = {
+  let lines = string.lines(code)
+  let n = list.len(lines)
+  var program: List[String] = []
+  var runtime: List[String] = []
+  var unclosed = false
+  var i = 0
+  while i < n and not unclosed {
+    // `#[...]` lines belong to the item after them
+    var j = i
+    while j < n and string.starts_with(lines[j], "#[") and not string.contains(lines[j], "mod almide_") { j = j + 1 }
+    if j < n and is_runtime_head(lines[j]) then {
+      var depth = 0
+      var k = j
+      var closed = false
+      while k < n and not closed {
+        depth = depth + brace_delta(lines[k])
+        k = k + 1
+        if depth <= 0 then closed = true else ()
+      }
+      if closed then {
+        for m in i..<k { list.push(runtime, lines[m]) }
+        i = k
+      } else unclosed = true
+    } else {
+      list.push(program, lines[i])
+      i = i + 1
+    }
+  }
+  if unclosed or list.is_empty(runtime) then code
+  else list.join(program, "\n") + "\n\n// ── the Almide runtime the emitter inlines ──\n\n" + list.join(runtime, "\n") + "\n"
+}
+
+// `{` minus `}` on one line of Rust, outside strings, chars and `//` comments.
+pub fn brace_delta(line: String) -> Int = {
+  let b = bytes.from_string(line)
+  let n = bytes.len(b)
+  let at = (p: Int) => bytes.get(b, p) ?? 0
+  var d = 0
+  var i = 0
+  var stop = false
+  while i < n and not stop {
+    let c = at(i)
+    if c == 47 and at(i + 1) == 47 then stop = true          // //
+    else {
+      if c == 34 then {                                       // "…"
+        i = i + 1
+        while i < n and at(i) != 34 {
+          if at(i) == 92 then i = i + 1 else ()                // \
+          i = i + 1
+        }
+      } else if c == 39 and at(i + 2) == 39 then i = i + 2     // 'x'
+      else if c == 123 then d = d + 1
+      else if c == 125 then d = d - 1
+      else ()
+      i = i + 1
+    }
+  }
+  d
+}

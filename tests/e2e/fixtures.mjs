@@ -65,7 +65,14 @@ try {
       else if (m.event === "gui") { waiting.delete(m.id); r.resolve({ ok: true, exitCode: 0, gui: true, stdout: "(gui)", stderr: "" }); }
       else if (m.done) { waiting.delete(m.id); r.resolve({ ok: m.ok, exitCode: m.exitCode, phase: m.phase, error: m.error, stdout: r.out.join("\\n"), stderr: r.err.join("\\n") }); }
     };
-    window.runProgram = (files) => new Promise((resolve) => { const id = next++; waiting.set(id, { resolve, out: [], err: [] }); w.postMessage({ id, op: "run", files, entry: "main.almd" }); });
+    // as the playground sends a run (apps/playground/src/state.almd): the
+    // sources, the data files and the stdin.txt tab apart
+    window.runProgram = (all) => new Promise((resolve) => {
+      const id = next++, files = {}, data = {};
+      for (const [n, c] of Object.entries(all)) { if (n.endsWith(".almd")) files[n] = c; else if (n !== "stdin.txt") data[n] = c; }
+      waiting.set(id, { resolve, out: [], err: [] });
+      w.postMessage({ id, op: "run", files, entry: "main.almd", data, stdin: new TextEncoder().encode(all["stdin.txt"] ?? "") });
+    });
     return true;
   })()`);
   for (const p of selected) {

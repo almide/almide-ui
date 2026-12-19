@@ -8,7 +8,7 @@
 //   → { id, op: 'check', files, entry }      ← { id, done, ok, diagnostics }  (JSON text)
 //   → { id, op: 'rust',  files, entry }      ← { id, done, ok, code }
 //   → { id, op: 'ast',   source }            ← { id, done, ok, ast }
-//   → { id, op: 'run',   files, entry }      ← { id, event: 'compiled', ms }
+//   → { id, op: 'run',   files, entry, data, stdin } ← { id, event: 'compiled', ms }
 //                                            ← { id, event: 'gui', wasm, compileMs }  (GUI program: the page runs it)
 //                                            ← { id, event: 'stdout'|'stderr', line }
 //                                            ← { id, done, ok, exitCode, compileMs, runMs }
@@ -20,26 +20,21 @@ const params = new URL(self.location.href).searchParams;
 const compilerUrl = params.get("compiler") || "./compiler/almide_compiler_service.js";
 const ready = import(compilerUrl).then(async (m) => { await m.default(); return m; });
 
-const STDIN_TAB = "stdin.txt";
 const post = (msg) => self.postMessage(msg);
 
-function dataFileEntries(files) {
+// `data`: { name: content } of the files the program can read; `stdin`: its
+// input (both chosen by the playground).
+function dataFileEntries(data) {
   const enc = new TextEncoder();
-  const entries = new Map();
-  for (const [name, content] of Object.entries(files)) {
-    if (name.endsWith(".almd") || name === STDIN_TAB) continue;
-    entries.set(name, new File(enc.encode(content)));
-  }
-  return entries;
+  return new Map(Object.entries(data || {}).map(([name, content]) => [name, new File(enc.encode(content))]));
 }
 
-async function runWasm(id, bytes, files) {
-  const stdin = new TextEncoder().encode(files[STDIN_TAB] ?? "");
+async function runWasm(id, bytes, data, stdin) {
   const fds = [
-    new OpenFile(new File(stdin)),
+    new OpenFile(new File(stdin || new Uint8Array(0))),
     ConsoleStdout.lineBuffered((line) => post({ id, event: "stdout", line })),
     ConsoleStdout.lineBuffered((line) => post({ id, event: "stderr", line })),
-    new PreopenDirectory(".", dataFileEntries(files)),
+    new PreopenDirectory(".", dataFileEntries(data)),
   ];
   const wasi = new WASI([], [], fds);
   const module = await WebAssembly.compile(bytes);
@@ -77,7 +72,7 @@ self.onmessage = async (e) => {
       }
       const t1 = performance.now();
       try {
-        const exitCode = await runWasm(id, bytes, msg.files);
+        const exitCode = await runWasm(id, bytes, msg.data, msg.stdin);
         post({ id, done: true, ok: true, exitCode: exitCode ?? 0, compileMs, runMs: performance.now() - t1 });
       } catch (err) {
         post({ id, done: true, ok: false, phase: "runtime", error: String(err), compileMs });

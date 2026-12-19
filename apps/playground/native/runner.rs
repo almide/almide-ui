@@ -22,7 +22,6 @@ use crate::pg_wasi::{WasiCtx, WasiHost};
 use crate::sys::{begin_async, finish_async, next_request_id, post_result};
 
 const FUEL_SLICE: u64 = 50_000_000;
-const STDIN_TAB: &str = "stdin.txt";
 
 static STOPS: Mutex<Option<HashMap<i64, Arc<AtomicBool>>>> = Mutex::new(None);
 static LINES: Mutex<Option<HashMap<(i64, i32), Vec<u8>>>> = Mutex::new(None);
@@ -94,14 +93,9 @@ fn flush_out(id: i64) {
     }
 }
 
-/// The tab set the playground sends: { "name": "content", … }.
-fn parse_files(json: &str) -> HashMap<String, String> {
-    serde_json::from_str::<HashMap<String, String>>(json).unwrap_or_default()
-}
-
-fn data_files(files: &HashMap<String, String>) -> (HashMap<String, Vec<u8>>, Vec<u8>) {
-    let data = files.iter().filter(|(n, _)| !n.ends_with(".almd") && n.as_str() != STDIN_TAB).map(|(n, c)| (n.clone(), c.clone().into_bytes())).collect();
-    (data, files.get(STDIN_TAB).cloned().unwrap_or_default().into_bytes())
+/// The data files the playground sends: { "name": "content", … }.
+fn parse_data(json: &str) -> HashMap<String, Vec<u8>> {
+    serde_json::from_str::<HashMap<String, String>>(json).unwrap_or_default().into_iter().map(|(n, c)| (n, c.into_bytes())).collect()
 }
 
 /// Run `f` on a worker thread; its result is the request's final event.
@@ -153,13 +147,12 @@ fn is_gui(wasm: &[u8]) -> bool {
 }
 
 /// `timeout_ms` (from the playground; 0: none) ends a run that takes longer.
-fn run_console(id: i64, wasm: &[u8], files: &HashMap<String, String>, stop: &AtomicBool, compile_ms: f64, timeout_ms: i64) -> (i64, Vec<u8>) {
+fn run_console(id: i64, wasm: &[u8], data: HashMap<String, Vec<u8>>, stdin: Vec<u8>, stop: &AtomicBool, compile_ms: f64, timeout_ms: i64) -> (i64, Vec<u8>) {
     let t0 = crate::sys::now_ms();
     let mut cfg = Config::default();
     cfg.consume_fuel(true);
     let engine = Engine::new(&cfg);
     let module = match Module::new(&engine, wasm) { Ok(m) => m, Err(e) => return (500, error_body("runtime", &e.to_string())) };
-    let (data, stdin) = data_files(files);
     let sink = Box::new(move |fd: i32, bytes: &[u8]| stream_out(id, fd, bytes));
     let mut store = Store::new(&engine, ConsoleData { wasi: WasiCtx::new(data, stdin, sink) });
     let mut linker = Linker::<ConsoleData>::new(&engine);
@@ -208,12 +201,13 @@ fn run_console(id: i64, wasm: &[u8], files: &HashMap<String, String>, stop: &Ato
 
 /// `hang_ms` is not needed here: a GUI program runs each event on a fuel
 /// budget, so it cannot stop answering.
-pub fn runner_run(fp: i64, fl: i64, ep: i64, el: i64, timeout_ms: i64, _hang_ms: i64) -> i64 {
+pub fn runner_run(fp: i64, fl: i64, ep: i64, el: i64, dp: i64, dl: i64, sp: i64, sl: i64, timeout_ms: i64, _hang_ms: i64) -> i64 {
     let (files_json, entry) = (crate::sys::string(fp, fl), crate::sys::string(ep, el));
+    let (data, stdin) = (parse_data(&crate::sys::string(dp, dl)), crate::sys::slice(sp, sl).to_vec());
     let stop = Arc::new(AtomicBool::new(false));
     let stop2 = stop.clone();
     let id = spawn(move |id| {
-        let r = run_job(id, &files_json, &entry, &stop2, timeout_ms);
+        let r = run_job(id, &files_json, &entry, data, stdin, &stop2, timeout_ms);
         if r.0 != 103 { log_end(r.0, &r.1) }
         r
     });
@@ -221,7 +215,7 @@ pub fn runner_run(fp: i64, fl: i64, ep: i64, el: i64, timeout_ms: i64, _hang_ms:
     id
 }
 
-fn run_job(id: i64, files_json: &str, entry: &str, stop2: &Arc<AtomicBool>, timeout_ms: i64) -> (i64, Vec<u8>) {
+fn run_job(id: i64, files_json: &str, entry: &str, data: HashMap<String, Vec<u8>>, stdin: Vec<u8>, stop2: &Arc<AtomicBool>, timeout_ms: i64) -> (i64, Vec<u8>) {
     {
         let t0 = crate::sys::now_ms();
         let wasm = match cs::compile_project_to_wasm(files_json, entry) {
@@ -230,14 +224,12 @@ fn run_job(id: i64, files_json: &str, entry: &str, stop2: &Arc<AtomicBool>, time
         };
         let compile_ms = crate::sys::now_ms() - t0;
         post_result(id, 102, format!("{}", compile_ms.round() as i64).into_bytes());
-        let files = parse_files(files_json);
         if is_gui(&wasm) {
             // The UI thread starts it on the next frame (runner_gui_place).
-            let (data, stdin) = data_files(&files);
             *PENDING.lock().unwrap() = Some((id, wasm, data, stdin));
             return (103, Vec::new());
         }
-        let r = run_console(id, &wasm, &files, stop2, compile_ms, timeout_ms);
+        let r = run_console(id, &wasm, data, stdin, stop2, compile_ms, timeout_ms);
         STOPS.lock().unwrap().get_or_insert_with(HashMap::new).remove(&id);
         r
     }

@@ -419,13 +419,22 @@ effect fn dispatch_event(kind: Int, a: Int, b: Int, x: Float, y: Float, z: Float
   }
   else 0
 
-// Event 11's b: 1 reduce motion, 2 high contrast, + 256 × the text scale in %.
+// Event 11's b: 1 reduce motion, 2 high contrast, + 256 × the text scale in
+// % or, from iOS, 1000 + the Dynamic Type category.
 fn apply_prefs(b: Int) -> Unit = {
   prefer_less_motion = int.band(b, 1) != 0
   prefer_contrast = int.band(b, 2) != 0
-  let pct = b / 256
+  let size = b / 256
+  let pct = if size >= 1000 then dynamic_type_pct(size - 1000) else size
   text_scale = if pct > 0 then float.max(0.8, float.min(2.0, float.from(pct) / 100.0)) else 1.0
   invalidate()
+}
+
+// UIKit's body text size for each Dynamic Type category (XS … XXXL, then
+// Accessibility M … XXXL) against Large's 17 pt, in %.
+fn dynamic_type_pct(category: Int) -> Int = {
+  let sizes = [82, 88, 94, 100, 112, 124, 135, 165, 194, 235, 276, 312]
+  if category >= 0 and category < list.len(sizes) then sizes[category] else 100
 }
 
 // The views a test (almide_ui/src/script.almd) finds by label: those a
