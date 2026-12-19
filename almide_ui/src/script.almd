@@ -17,15 +17,29 @@ let REALTIME = 5   // render frames for `parameter` ms of the real clock
 let SHOT = 6       // a screenshot; the note is its file name
 let BENCH = 7      // time frames; the note is "count dy"
 
-// What a step can see and do in the app.
+// What a step sees of the app: the views with labels, in paint order, and
+// the window's size.
 type TestNode = { label: String, value: String, x: Float, y: Float, w: Float, h: Float }
-type TestEnv = {
-  send: effect (Int, Int, Int, Float, Float, Float, Float) -> Int,  // an event, as a host sends it
-  text: effect (Int, String, Int) -> Int,                           // a text event (kind, text, cursor)
-  nodes: () -> List[TestNode],                                          // the views with labels, in paint order
-  width: () -> Float,
-  height: () -> Float,
-  prefer: (Int) -> Unit,                                            // display preferences (event 11's b)
+type TestView = { nodes: List[TestNode], width: Float, height: Float }
+// What a step does: events for the app to take as a host's (kind 7 with
+// `text`; kind 0 sets the display preferences, event 11's b, in `b`).
+type TestEvent = { kind: Int, a: Int, b: Int, x: Float, y: Float, z: Float, w: Float, text: String }
+
+var events: List[TestEvent] = []
+
+fn send(kind: Int, a: Int, b: Int, x: Float, y: Float, z: Float, w: Float) -> Unit =
+  list.push(events, { kind: kind, a: a, b: b, x: x, y: y, z: z, w: w, text: "" })
+fn send_text(kind: Int, t: String, cursor: Int) -> Unit =
+  list.push(events, { kind: 7, a: kind, b: cursor, x: 0.0, y: 0.0, z: 0.0, w: 0.0, text: t })
+fn send_prefs(b: Int) -> Unit =
+  list.push(events, { kind: 0, a: 0, b: b, x: 0.0, y: 0.0, z: 0.0, w: 0.0, text: "" })
+
+// The events the last step made, in order (the app runs them before it
+// answers the host).
+pub fn take_events() -> List[TestEvent] = {
+  let out = events
+  events = []
+  out
 }
 
 var lines: List[String] = []
@@ -132,28 +146,28 @@ pub fn prefs(words: String) -> Int = {
 
 // ── What is on screen ──
 
-fn texts(env: TestEnv) -> List[String] =
-  list.map(env.nodes(), (n) => if n.value != "" then n.label + " = " + n.value else n.label)
+fn texts(view: TestView) -> List[String] =
+  list.map(view.nodes, (n) => if n.value != "" then n.label + " = " + n.value else n.label)
 
 fn quote(s: String) -> String = "\"" + string.replace(string.replace(s, "\\", "\\\\"), "\"", "\\\"") + "\""
 
-fn on_screen(env: TestEnv) -> String = "[" + list.join(list.map(texts(env), (s) => quote(s)), ", ") + "]"
+fn on_screen(view: TestView) -> String = "[" + list.join(list.map(texts(view), (s) => quote(s)), ", ") + "]"
 
-fn find(env: TestEnv, label: String) -> TestNode? = {
+fn find(view: TestView, label: String) -> TestNode? = {
   var found: TestNode? = none
-  for n in env.nodes() { if n.label == label then found = some(n) else () }
+  for n in view.nodes { if n.label == label then found = some(n) else () }
   found
 }
 
-fn fail(env: TestEnv, msg: String) -> Int = {
-  note_text = int.to_string(at + 1) + ": " + string.trim(lines[at]) + "\n     " + msg + "\n     on screen: " + on_screen(env)
+fn fail(view: TestView, msg: String) -> Int = {
+  note_text = int.to_string(at + 1) + ": " + string.trim(lines[at]) + "\n     " + msg + "\n     on screen: " + on_screen(view)
   FAILED
 }
 
 // ── Running ──
 
 // The next action for the host.
-pub effect fn step(env: TestEnv) -> Int = {
+pub fn step(view: TestView) -> Int = {
   // skip blank lines and comments
   while at < list.len(lines) and (string.trim(lines[at]) == "" or string.starts_with(string.trim(lines[at]), "#")) {
     at = at + 1
@@ -161,70 +175,70 @@ pub effect fn step(env: TestEnv) -> Int = {
   if at >= list.len(lines) then act(DONE, steps)
   else {
     let (cmd, rest) = split_cmd(string.trim(lines[at]))
-    if script_mode then script_step(env, cmd, rest)! else test_step(env, cmd, unquote(string.trim(rest)), rest)!
+    if script_mode then script_step(view, cmd, rest) else test_step(view, cmd, unquote(string.trim(rest)), rest)
   }
 }
 
 fn done_step() -> Int = { steps = steps + 1; advance() }
 
-effect fn pointer_at(env: TestEnv, x: Float, y: Float, buttons: Float) -> Unit = {
-  let _ = env.send(4, 1, 0, x, y, 0.0, 0.0)!
-  let _ = env.send(4, 0, 0, x, y, buttons, 0.0)!
-  let _ = env.send(4, 2, 0, x, y, 0.0, 0.0)!
+fn pointer_at(view: TestView, x: Float, y: Float, buttons: Float) -> Unit = {
+  send(4, 1, 0, x, y, 0.0, 0.0)
+  send(4, 0, 0, x, y, buttons, 0.0)
+  send(4, 2, 0, x, y, 0.0, 0.0)
 }
 
 // Wait (frames of 50 ms, at most 5 s) for `ok`; then `then` or the failure.
-fn retry(env: TestEnv, msg: String) -> Int =
-  if waited < 5000.0 then { waited = waited + 50.0; act(FRAMES, 50) } else fail(env, msg)
+fn retry(view: TestView, msg: String) -> Int =
+  if waited < 5000.0 then { waited = waited + 50.0; act(FRAMES, 50) } else fail(view, msg)
 
-effect fn test_step(env: TestEnv, cmd: String, arg: String, raw: String) -> Int =
+fn test_step(view: TestView, cmd: String, arg: String, raw: String) -> Int =
   if cmd == "tap" or cmd == "context" or cmd == "hold" then {
-    if phase == 0 then match find(env, arg) {
-      none => retry(env, "no view labelled " + quote(arg)),
+    if phase == 0 then match find(view, arg) {
+      none => retry(view, "no view labelled " + quote(arg)),
       some(n) => {
         target = n
         let cy = n.y + n.h / 2.0
-        let h = env.height()
+        let h = view.height
         // off the screen: scroll it into view with the wheel, as a user would
         if (cy < 8.0 or cy > h - 8.0) and tries < 12 then {
           tries = tries + 1
-          let _ = env.send(5, 0, 1, env.width() / 2.0, h / 2.0, 0.0, cy - h / 2.0)!
+          send(5, 0, 1, view.width / 2.0, h / 2.0, 0.0, cy - h / 2.0)
           act(FRAMES, 120)
         } else {
           let x = n.x + n.w / 2.0
           if cmd == "hold" then {
             // a finger held still, then lifted
-            let _ = env.send(4, 0, 1, x, cy, 1.0, 0.0)!
+            send(4, 0, 1, x, cy, 1.0, 0.0)
             phase = 1
             act(REALTIME, 650)
           } else {
-            pointer_at(env, x, cy, if cmd == "tap" then 1.0 else 2.0)!
+            pointer_at(view, x, cy, if cmd == "tap" then 1.0 else 2.0)
             done_step()
           }
         }
       },
     } else {
-      let _ = env.send(4, 2, 1, target.x + target.w / 2.0, target.y + target.h / 2.0, 0.0, 0.0)!
+      send(4, 2, 1, target.x + target.w / 2.0, target.y + target.h / 2.0, 0.0, 0.0)
       done_step()
     }
   }
-  else if cmd == "type" then { let _ = env.text(0, arg, 0)!; done_step() }
+  else if cmd == "type" then { send_text(0, arg, 0); done_step() }
   else if cmd == "key" then {
     let code = key_code(arg)
-    if code < 0 then fail(env, "unknown key " + quote(arg))
+    if code < 0 then fail(view, "unknown key " + quote(arg))
     else {
       let mods = key_mods(arg)
-      let _ = env.send(6, 0, code, float.from(mods), 0.0, 0.0, 0.0)!
-      let _ = env.send(6, 1, code, float.from(mods), 0.0, 0.0, 0.0)!
+      send(6, 0, code, float.from(mods), 0.0, 0.0, 0.0)
+      send(6, 1, code, float.from(mods), 0.0, 0.0, 0.0)
       done_step()
     }
   }
   else if cmd == "see" or cmd == "not" then {
     if phase == 0 then { phase = 1; act(IDLE, 30) }
     else {
-      let found = list.any(texts(env), (s) => string.contains(s, arg))
+      let found = list.any(texts(view), (s) => string.contains(s, arg))
       if found == (cmd == "see") then done_step()
-      else retry(env, quote(arg) + (if cmd == "see" then " is not on screen" else " is on screen"))
+      else retry(view, quote(arg) + (if cmd == "see" then " is not on screen" else " is on screen"))
     }
   }
   else if cmd == "wait" then {
@@ -235,24 +249,24 @@ effect fn test_step(env: TestEnv, cmd: String, arg: String, raw: String) -> Int 
   }
   else if cmd == "prefer" then {
     let b = prefs(raw)
-    if b < 0 then fail(env, "unknown preference (a text size in %, reduce-motion, more-contrast)")
-    else { env.prefer(b); done_step() }
+    if b < 0 then fail(view, "unknown preference (a text size in %, reduce-motion, more-contrast)")
+    else { send_prefs(b); done_step() }
   }
-  else fail(env, "unknown step " + quote(cmd) + " (tap, context, hold, type, key, see, not, wait, shot, prefer)")
+  else fail(view, "unknown step " + quote(cmd) + " (tap, context, hold, type, key, see, not, wait, shot, prefer)")
 
-effect fn script_step(env: TestEnv, cmd: String, arg: String) -> Int = {
+fn script_step(view: TestView, cmd: String, arg: String) -> Int = {
   let n = nums(arg)
   if phase == 1 then advance()
-  else if cmd == "click" then { pointer_at(env, nth(n, 0, 0.0), nth(n, 1, 0.0), 1.0)!; advance() }
-  else if cmd == "down" then { let _ = env.send(4, 0, 0, nth(n, 0, 0.0), nth(n, 1, 0.0), 1.0, 0.0)!; advance() }
-  else if cmd == "move" then { let _ = env.send(4, 1, 0, nth(n, 0, 0.0), nth(n, 1, 0.0), 1.0, 0.0)!; advance() }
-  else if cmd == "up" then { let _ = env.send(4, 2, 0, nth(n, 0, 0.0), nth(n, 1, 0.0), 0.0, 0.0)!; advance() }
-  else if cmd == "wheel" then { let _ = env.send(5, 0, 1, nth(n, 0, 0.0), nth(n, 1, 0.0), nth(n, 2, 0.0), nth(n, 3, 0.0))!; advance() }
-  else if cmd == "key" then { let _ = env.send(6, 0, int.from_saturating(nth(n, 0, 0.0)), nth(n, 1, 0.0), 0.0, 0.0, 0.0)!; advance() }
-  else if cmd == "text" then { let _ = env.text(0, arg, 0)!; advance() }
-  else if cmd == "paste" then { let _ = env.text(3, arg, 0)!; advance() }
-  else if cmd == "preedit" then { let _ = env.text(1, arg, bytes.len(bytes.from_string(arg)))!; advance() }
-  else if cmd == "preedit_end" then { let _ = env.text(2, "", 0)!; advance() }
+  else if cmd == "click" then { pointer_at(view, nth(n, 0, 0.0), nth(n, 1, 0.0), 1.0); advance() }
+  else if cmd == "down" then { send(4, 0, 0, nth(n, 0, 0.0), nth(n, 1, 0.0), 1.0, 0.0); advance() }
+  else if cmd == "move" then { send(4, 1, 0, nth(n, 0, 0.0), nth(n, 1, 0.0), 1.0, 0.0); advance() }
+  else if cmd == "up" then { send(4, 2, 0, nth(n, 0, 0.0), nth(n, 1, 0.0), 0.0, 0.0); advance() }
+  else if cmd == "wheel" then { send(5, 0, 1, nth(n, 0, 0.0), nth(n, 1, 0.0), nth(n, 2, 0.0), nth(n, 3, 0.0)); advance() }
+  else if cmd == "key" then { send(6, 0, int.from_saturating(nth(n, 0, 0.0)), nth(n, 1, 0.0), 0.0, 0.0, 0.0); advance() }
+  else if cmd == "text" then { send_text(0, arg, 0); advance() }
+  else if cmd == "paste" then { send_text(3, arg, 0); advance() }
+  else if cmd == "preedit" then { send_text(1, arg, bytes.len(bytes.from_string(arg))); advance() }
+  else if cmd == "preedit_end" then { send_text(2, "", 0); advance() }
   else if cmd == "frames" then { phase = 1; act(FRAMES, 16 * int.max(1, int.from_saturating(nth(n, 0, 1.0)))) }
   else if cmd == "wait" then { phase = 1; act(IDLE, int.from_saturating(nth(n, 0, 120.0))) }
   else if cmd == "snap" then { phase = 1; note_text = arg; act(SHOT, 0) }

@@ -406,7 +406,12 @@ effect fn dispatch_event(kind: Int, a: Int, b: Int, x: Float, y: Float, z: Float
   else if kind == 13 then {
     if a == 0 or a == 1 then { script.load(event_string()!, a == 1); 0 }
     else {
-      let r = script.step(script_env()!)!
+      let r = script.step({ nodes: labelled_nodes(), width: width, height: height })
+      for e in script.take_events() {
+        if e.kind == 7 then { let _ = text_event(e.a, e.text, e.b)! }
+        else if e.kind == 0 then apply_prefs(e.b)
+        else { let _ = dispatch_event(e.kind, e.a, e.b, e.x, e.y, e.z, e.w)! }
+      }
       let nb = bytes.from_string(script.note())
       sys.script_note(ffi.region(nb))
       r
@@ -423,17 +428,8 @@ fn apply_prefs(b: Int) -> Unit = {
   invalidate()
 }
 
-// What a test (almide_ui/src/script.almd) does and sees: events as a host
-// sends them, and the views a screen reader is told about.
-effect fn script_env() -> script.TestEnv = {
-  send: (kind, a, b, x, y, z, w) => dispatch_event(kind, a, b, x, y, z, w)!,
-  text: (kind, t, cursor) => text_event(kind, t, cursor)!,
-  nodes: () => labelled_nodes(),
-  width: () => width,
-  height: () => height,
-  prefer: (b) => apply_prefs(b),
-}
-
+// The views a test (almide_ui/src/script.almd) finds by label: those a
+// screen reader is told about.
 fn labelled_nodes() -> List[script.TestNode] = {
   var out: List[script.TestNode] = []
   for i in 0..<int.min(list.len(frame_views), list.len(frame_rects)) {
