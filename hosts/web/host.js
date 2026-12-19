@@ -8,6 +8,7 @@
 // guest via snaidhm.
 
 import { EV, DomUi, NullUi, appleOS } from "./dom.js";
+export { SCRIPT } from "./dom.js";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -260,6 +261,7 @@ export class Host {
       launch_len: () => BigInt(enc.encode(self.launchString()).length),
       launch_read: (p, n) => self.fill(enc.encode(self.launchString()), p, n),
       set_location: (p, n) => { if (!self.headless) self.ui.location(self.str(p, n)); },
+      script_note: (p, n) => { self.scriptNote = self.str(p, n); },
     };
 
     const text_input = {
@@ -478,7 +480,18 @@ export class Host {
     return { width: w, height: h, rgba: out };
   }
 
-  // Scripted input for headless tests (same vocabulary as the native host).
+  // A test or script runs in the app (docs/abi.md §2.3): load it, then
+  // step() answers { action, param, note } until the action is DONE or
+  // FAILED (SCRIPT has the actions).
+  loadScript(text, script = false) { this.withEvent(enc.encode(text), () => this.dispatch(EV.SCRIPT, script ? 1 : 0)); }
+  step() {
+    this.scriptNote = "";
+    const r = this.dispatch(EV.SCRIPT, 2);
+    this.schedule?.();
+    return { action: r % 16, param: Math.floor(r / 16), note: this.scriptNote };
+  }
+
+  // Scripted input for headless tests.
   click(x, y) {
     this.dispatch(EV.POINTER, 1, 0, x, y, 0, 0);
     this.dispatch(EV.POINTER, 0, 0, x, y, 1, 0);

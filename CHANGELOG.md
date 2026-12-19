@@ -192,6 +192,15 @@ release. The release workflow takes the release notes from this file.
   program reported after 5 s without an answer) and words every report;
   the runner hosts only enforce the limits and send codes (docs/abi.md
   §4.8). A native console run now stops after the same 20 s.
+- **One test runner.** `.test` files and headless scripts run inside the
+  app (`almide_ui/src/script.almd`); the native headless host, the web
+  test page and the pixel page only keep time and take screenshots
+  (docs/abi.md §2.3). Web and native tests now mean the same: a view not
+  there yet is waited for (5 s), one off the screen is scrolled to, and
+  `see` / `not` wait for requests and then up to 5 s. On the web, `key`
+  and `prefer` steps go to the app directly instead of through the
+  browser. The runner is in every app's wasm: about 10 KB, and the
+  budgets are todo 196 KB and gallery 222 KB.
 
 ## 0.2.0 — 2026-10-05
 

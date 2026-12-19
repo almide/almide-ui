@@ -7,7 +7,9 @@
 // which is the in-page Host, or (for user GUI programs) a proxy that forwards
 // to a Host running in a Worker (gui.js).
 
-export const EV = { INIT: 1, RESIZE: 2, FRAME: 3, POINTER: 4, WHEEL: 5, KEY: 6, TEXT: 7, FOCUS: 8, LIFECYCLE: 9, RESULT: 10, APPEARANCE: 11, A11Y: 12 };
+export const EV = { INIT: 1, RESIZE: 2, FRAME: 3, POINTER: 4, WHEEL: 5, KEY: 6, TEXT: 7, FOCUS: 8, LIFECYCLE: 9, RESULT: 10, APPEARANCE: 11, A11Y: 12, SCRIPT: 13 };
+// event 13's answers (docs/abi.md §2.3)
+export const SCRIPT = { DONE: 0, FAILED: 1, NEXT: 2, FRAMES: 3, IDLE: 4, REALTIME: 5, SHOT: 6, BENCH: 7 };
 
 export const KEYS = {
   Enter: 1, Tab: 2, Backspace: 3, Delete: 4, Escape: 5,

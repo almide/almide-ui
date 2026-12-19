@@ -110,6 +110,7 @@ pub fn sys_exit(c: &mut Caller<'_, Guest>, code: i64) { c.data_mut().exit = Some
 pub fn sys_launch_len(_c: &mut Caller<'_, Guest>) -> i64 { 0 }
 pub fn sys_launch_read(_c: &mut Caller<'_, Guest>, _p: i64, _l: i64) -> i64 { 0 }
 pub fn sys_set_location(_c: &mut Caller<'_, Guest>, _p: i64, _l: i64) {}
+pub fn sys_script_note(_c: &mut Caller<'_, Guest>, _p: i64, _l: i64) {}
 
 // ── text_input: the caret rect, which the playground hands to the IME ──
 pub fn text_input_ime_begin(c: &mut Caller<'_, Guest>, x: f64, y: f64, w: f64, h: f64) { c.data_mut().ime = Some((x, y, w, h)); }

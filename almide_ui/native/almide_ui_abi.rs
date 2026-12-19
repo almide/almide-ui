@@ -38,6 +38,10 @@ pub fn set_location(data_ptr: *mut u8, data_len: usize) {
     crate::sys::set_location(data_ptr as i64, data_len as i64)
 }
 
+pub fn script_note(data_ptr: *mut u8, data_len: usize) {
+    crate::sys::script_note(data_ptr as i64, data_len as i64)
+}
+
 pub fn a11y_node(id: i64, parent: i64, role: i64, x: f64, y: f64, w: f64, h: f64, flags: i64, label_ptr: *mut u8, label_len: usize) {
     crate::a11y::a11y_node(id, parent, role, x, y, w, h, flags, label_ptr as i64, label_len as i64)
 }

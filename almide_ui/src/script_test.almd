@@ -1,0 +1,24 @@
+// almide_ui.script: the parts of the test language that need no app.
+
+import self.script as sc
+
+test "key names are the codes hosts send" {
+  assert_eq(sc.key_code("Enter"), 1)
+  assert_eq(sc.key_code("Shift+Tab"), 2)
+  assert_eq(sc.key_mods("Shift+Tab"), 1)
+  assert_eq(sc.key_code("Ctrl+A"), 1097)
+  assert_eq(sc.key_mods("Cmd+Shift+Z"), 9)
+  assert_eq(sc.key_code("Space"), 60)
+  assert_eq(sc.key_code("Nope"), -1)
+}
+
+test "quoted arguments lose their quotes" {
+  assert_eq(sc.unquote("\"a \\\"b\\\"\""), "a \"b\"")
+  assert_eq(sc.unquote("plain"), "plain")
+}
+
+test "preferences are event 11's bits" {
+  assert_eq(sc.prefs("150% reduce-motion"), 150 * 256 + 1)
+  assert_eq(sc.prefs("more-contrast"), 2)
+  assert_eq(sc.prefs("loud"), -1)
+}
