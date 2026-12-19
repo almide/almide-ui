@@ -12,9 +12,21 @@ export const EV = { INIT: 1, RESIZE: 2, FRAME: 3, POINTER: 4, WHEEL: 5, KEY: 6, 
 export const KEYS = {
   Enter: 1, Tab: 2, Backspace: 3, Delete: 4, Escape: 5,
   ArrowLeft: 10, ArrowRight: 11, ArrowUp: 12, ArrowDown: 13, Home: 14, End: 15, PageUp: 16, PageDown: 17,
-  F1: 40, F2: 41, F3: 42, F4: 43, F5: 44, F6: 45, F7: 46, F8: 47, F9: 48, F10: 49, F11: 50, F12: 51, ContextMenu: 61,
+  F1: 40, F2: 41, F3: 42, F4: 43, F5: 44, F6: 45, F7: 46, F8: 47, F9: 48, F10: 49, F11: 50, F12: 51, " ": 60, ContextMenu: 61,
+  BrowserBack: 62, GoBack: 62,
 };
-export const LETTER_KEYS = { a: 20, c: 21, v: 22, x: 23, z: 24, y: 25, s: 26, f: 27, o: 28, n: 29, w: 30 };
+
+// docs/abi.md §2.2: a named key's code, or 1000 + the character a key types.
+export function keyCode(key) {
+  const named = KEYS[key];
+  if (named != null) return named;
+  const cp = key.codePointAt(0);
+  return cp != null && key.length === String.fromCodePoint(cp).length ? 1000 + cp : null;
+}
+
+// A key that types text when nothing handles it (Space, a character without
+// ctrl or meta): what a host assumes when it cannot wait for the answer.
+export const typesText = (code, mods) => (code === 60 || code >= 1000) && (mods & 10) === 0;
 export const CURSORS = ["default", "text", "pointer", "grab", "ew-resize", "ns-resize"];
 export const ROLES = { 1: "application", 2: "group", 3: "button", 4: "note", 5: "textbox", 6: "list", 7: "listitem", 8: "tab", 9: "tablist", 10: "heading", 11: "link", 12: "checkbox", 13: "img", 14: "textbox", 15: "switch", 16: "slider", 17: "dialog", 18: "radio", 19: "radiogroup", 20: "progressbar", 21: "combobox", 22: "listbox", 23: "option", 24: "menu", 25: "menuitem", 26: "status", 27: "alert", 28: "tooltip" };
 
@@ -134,29 +146,19 @@ export class DomUi {
     });
     document.body.appendChild(s);
     let composing = false;
+    // Every key goes to the app; one it handles loses the browser's default
+    // (the text it types, a browser shortcut).
     s.addEventListener("keydown", (e) => {
       if (composing || e.isComposing) return;
-      const mods = modsOf(e);
-      const shortcut = e.ctrlKey || e.metaKey;
-      let code = KEYS[e.key];
-      if (code == null && shortcut && e.key.length === 1) code = LETTER_KEYS[e.key.toLowerCase()];
-      if (code == null && e.key === " " && shortcut) code = 60;
-      if (code != null) {
-        // Paste and copy go through the clipboard events below.
-        if (shortcut && (code === 22 || code === 21 || code === 23)) {
-          if (code === 23 || code === 21) t.dispatch(EV.KEY, e.repeat ? 2 : 0, code, mods);
-          t.schedule();
-          return;
-        }
-        if (t.dispatch(EV.KEY, e.repeat ? 2 : 0, code, mods)) e.preventDefault();
-        else if (code === 2) e.preventDefault();
-        t.schedule();
-      }
+      const code = keyCode(e.key);
+      if (code == null) return;
+      if (t.dispatch(EV.KEY, e.repeat ? 2 : 0, code, modsOf(e))) e.preventDefault();
+      t.schedule();
     });
     // the menu key and Shift+F10 open the app's context menu, not the browser's
     s.addEventListener("contextmenu", (e) => e.preventDefault());
     s.addEventListener("keyup", (e) => {
-      const code = KEYS[e.key];
+      const code = keyCode(e.key);
       if (code != null) { t.dispatch(EV.KEY, 1, code, modsOf(e)); t.schedule(); }
     });
     s.addEventListener("compositionstart", () => { composing = true; });

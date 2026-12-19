@@ -172,6 +172,12 @@ release. The release workflow takes the release notes from this file.
   download is quiet; `ceangal new` writes a Windows framework path TOML
   can read; `ceangal dev` watches only what the build reads (a log in the
   app directory no longer rebuilds forever) and survives a crashing app.
+- **Keys mean the same on every host** (host ABI 2). Hosts send each key
+  as it is — characters as `1000 + c`, the back button as `62` — and
+  `almide_ui/src/keys.almd` decides the shortcuts, Back as Escape and that
+  a key held with ctrl or meta types nothing. Paste asks the host for the
+  clipboard (`clipboard_paste`). Apps' `on_key` codes do not change. On the
+  web, Space now activates a focused button as it does natively.
 
 ## 0.2.0 — 2026-10-05
 

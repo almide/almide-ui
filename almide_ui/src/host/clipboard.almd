@@ -11,3 +11,7 @@ import ffi
 @extern(wasm, "clipboard", "clipboard_write")
 @extern(rust, "crate::almide_ui_abi", "clipboard_write")
 fn clipboard_write(data: Region) -> Unit = _
+
+@extern(wasm, "clipboard", "clipboard_paste")
+@extern(rust, "crate::clipboard", "clipboard_paste")
+fn clipboard_paste() -> Int = _

@@ -571,7 +571,8 @@ fn mods_bits(m: ModifiersState) -> i64 {
     (m.shift_key() as i64) | ((m.control_key() as i64) << 1) | ((m.alt_key() as i64) << 2) | ((m.super_key() as i64) << 3)
 }
 
-/// docs/abi.md §2.2 key codes for keys that are not plain text.
+/// docs/abi.md §2.2 key codes: named keys, and 1000 + the character for
+/// keys that type one. What a key means is Almide UI's to decide.
 fn key_code(key: &Key) -> Option<i64> {
     Some(match key {
         Key::Named(NamedKey::Enter) => 1,
@@ -601,11 +602,16 @@ fn key_code(key: &Key) -> Option<i64> {
         Key::Named(NamedKey::F11) => 50,
         Key::Named(NamedKey::F12) => 51,
         Key::Named(NamedKey::ContextMenu) => 61,
-        Key::Character(c) => match c.to_ascii_lowercase().as_str() {
-            "a" => 20, "c" => 21, "v" => 22, "x" => 23, "z" => 24, "y" => 25,
-            "s" => 26, "f" => 27, "o" => 28, "n" => 29, "w" => 30,
-            _ => return None,
-        },
+        Key::Named(NamedKey::BrowserBack) | Key::Named(NamedKey::GoBack) => 62,
+        // a key that types one character: 1000 + the character the layout gives
+        Key::Character(c) => {
+            let mut it = c.chars();
+            match (it.next(), it.next()) {
+                (Some(' '), None) => 60,
+                (Some(ch), None) => 1000 + ch as i64,
+                _ => return None,
+            }
+        }
         _ => return None,
     })
 }
@@ -617,8 +623,6 @@ fn normalize_key(key: &Key) -> Key {
         Key::Character(c) if c == "\t" => Key::Named(NamedKey::Tab),
         Key::Character(c) if c == "\u{8}" => Key::Named(NamedKey::Backspace),
         Key::Character(c) if c == "\u{7f}" => Key::Named(NamedKey::Delete),
-        // The system back button / gesture closes things, like Escape.
-        Key::Named(NamedKey::BrowserBack) => Key::Named(NamedKey::Escape),
         k => k.clone(),
     }
 }
@@ -726,6 +730,12 @@ impl Windowed {
             }
         }
         crate::file::perform(true);
+        // clipboard_paste: the clipboard's text as a paste (docs/abi.md §4.5)
+        if crate::clipboard::take_paste() {
+            if let Some(text) = self.clipboard.as_mut().and_then(|c| c.get_text()) {
+                text_event(&self.ctx, 3, &text, 0);
+            }
+        }
         if let Some(text) = crate::clipboard::take_write() {
             if let Some(cb) = self.clipboard.as_mut() {
                 cb.set_text(text);
@@ -936,31 +946,17 @@ impl ApplicationHandler<UserEvent> for Windowed {
                 self.call(EV_WHEEL, mods_bits(self.mods), unit, self.cursor.0, self.cursor.1, dx, dy);
             }
             WindowEvent::KeyboardInput { event, is_synthetic: false, .. } => {
-                let mods = mods_bits(self.mods);
-                let shortcut = self.mods.control_key() || self.mods.super_key();
                 let phase = match (event.state, event.repeat) {
                     (ElementState::Released, _) => 1,
                     (ElementState::Pressed, true) => 2,
                     _ => 0,
                 };
-                let key = normalize_key(&event.logical_key);
-                let named = matches!(key, Key::Named(_));
+                // the key, then (unless the app handled the key) the text it types
                 let mut handled = false;
-                if let Some(code) = key_code(&key) {
-                    if named || shortcut {
-                        // Cmd/Ctrl+V: deliver the clipboard as a paste event.
-                        if code == 22 && shortcut && phase != 1 {
-                            if let Some(text) = self.clipboard.as_mut().and_then(|c| c.get_text()) {
-                                text_event(&self.ctx, 3, &text, 0);
-                                handled = true;
-                            }
-                        }
-                        if !handled {
-                            handled = self.call(EV_KEY, phase, code, mods as f64, 0.0, 0.0, 0.0) == 1;
-                        }
-                    }
+                if let Some(code) = key_code(&normalize_key(&event.logical_key)) {
+                    handled = self.call(EV_KEY, phase, code, mods_bits(self.mods) as f64, 0.0, 0.0, 0.0) == 1;
                 }
-                if !handled && phase != 1 && !shortcut {
+                if !handled && phase != 1 {
                     if let Some(text) = event.text.as_ref() {
                         let t = text.as_str();
                         if !t.is_empty() && !t.chars().all(|c| c.is_control()) {

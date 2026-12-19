@@ -73,7 +73,7 @@ fn guest_fill(c: &mut Caller<'_, Guest>, ptr: i64, len: i64, src: &[u8]) -> i64 
 
 
 // ── sys ──
-pub fn sys_abi_version(_c: &mut Caller<'_, Guest>) -> i64 { 1 }
+pub fn sys_abi_version(_c: &mut Caller<'_, Guest>) -> i64 { crate::sys::ABI_VERSION }
 pub fn sys_run(_c: &mut Caller<'_, Guest>) {}
 pub fn sys_request_frame(c: &mut Caller<'_, Guest>) { c.data_mut().frame_requested = true; }
 pub fn sys_request_frame_after(c: &mut Caller<'_, Guest>, ms: f64) {

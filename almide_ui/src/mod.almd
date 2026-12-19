@@ -16,6 +16,7 @@ import self.host.text_input as text_input
 import self.host.clipboard as clip
 import self.host.file as file
 import self.host.a11y as a11y
+import self.keys as keys
 
 // An app: its view (called whenever the UI is redrawn) and handlers for
 // what views do not handle themselves. Build it with `app(view)` and the
@@ -377,7 +378,10 @@ effect fn dispatch_event(kind: Int, a: Int, b: Int, x: Float, y: Float, z: Float
     if pointer(a, b, x, y, int.from_saturating(z), int.from_saturating(w))! then 1 else 0
   }
   else if kind == 5 then { if wheel(x, y, z, w, b) then 1 else 0 }
-  else if kind == 6 then { keyboard_used = true; if key(a, b, int.from_saturating(x))! then 1 else 0 }
+  else if kind == 6 then {
+    if keys.is_navigation(b) then keyboard_used = true else ()
+    if key_event(a, b, int.from_saturating(x))! then 1 else 0
+  }
   else if kind == 7 then {
     let t = event_string()!
     let fi = find_key(focus_key)
@@ -410,6 +414,21 @@ effect fn dispatch_event(kind: Int, a: Int, b: Int, x: Float, y: Float, z: Float
   }
   else if kind == 12 then { if a11y_action(a, b)! then 1 else 0 }
   else 0
+
+// A key as the host sent it (docs/abi.md §2.2), turned into the code views
+// and apps see. The paste shortcut asks the host for the clipboard (a host
+// that cannot read it on demand delivers the paste on its own). Answering
+// true tells the host the key is used up: it types nothing.
+effect fn key_event(phase: Int, raw: Int, mods: Int) -> Bool = {
+  let code = keys.app_code(raw, is_shortcut(mods))
+  let pasted = keys.is_paste(code) and is_shortcut(mods) and phase != 1 and clip.clipboard_paste() == 1
+  pasted or key(phase, code, mods)! or keys.types_nothing(raw, mods, web_platform())
+}
+
+fn web_platform() -> Bool = {
+  if platform_id == 0 then platform_id = sys.platform() else ()
+  platform_id == 1 or platform_id == 17
+}
 
 effect fn key(phase: Int, code: Int, mods: Int) -> Bool = {
   let fi = find_key(focus_key)

@@ -36,6 +36,7 @@ pub fn link(linker: &mut Linker<Guest>) -> Result<(), wasmi::Error> {
     linker.func_wrap("gpu", "release", |mut c: Caller<'_, Guest>, handle: i64| { let _ = &mut c;  crate::gpu::release(handle) })?;
     linker.func_wrap("gpu", "external_texture", |mut c: Caller<'_, Guest>, context_id: i64| -> i64 { 0 })?;
     linker.func_wrap("clipboard", "clipboard_write", |mut c: Caller<'_, Guest>, ptr: i32, len: i32| { let _ = &mut c; let ptr = ptr as u32 as i64; let len = len as u32 as i64; let ptr_buf = guest_bytes(&c, ptr, len); crate::clipboard::clipboard_write(ptr_buf.as_ptr() as i64, ptr_buf.len() as i64) })?;
+    linker.func_wrap("clipboard", "clipboard_paste", |mut c: Caller<'_, Guest>| -> i64 { let _ = &mut c;  crate::clipboard::clipboard_paste() })?;
     linker.func_wrap("sys", "abi_version", |mut c: Caller<'_, Guest>| -> i64 { crate::guest::sys_abi_version(&mut c) })?;
     linker.func_wrap("sys", "run", |mut c: Caller<'_, Guest>| { crate::guest::sys_run(&mut c) })?;
     linker.func_wrap("sys", "request_frame", |mut c: Caller<'_, Guest>| { crate::guest::sys_request_frame(&mut c) })?;
