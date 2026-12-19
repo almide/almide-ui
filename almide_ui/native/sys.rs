@@ -343,3 +343,12 @@ pub fn take_script_note() -> String { SCRIPT_NOTE.with(|n| std::mem::take(&mut *
 /// How a host that cannot wait for a key's answer answers it (docs/abi.md
 /// §2.2). This host calls the dispatcher and waits, so it keeps nothing.
 pub fn key_answers(_ptr: i64, _len: i64) {}
+
+/// How a host that cannot wait answers events other than keys (docs/abi.md
+/// §2.2). This host waits for every answer, so it keeps nothing.
+pub fn event_answers(_ptr: i64, _len: i64) {}
+
+/// The words a host shows when the app cannot (docs/abi.md §4.1): a web
+/// page without WebGPU, a page whose app stopped. A native app's window is
+/// the app itself, so this host keeps nothing.
+pub fn host_texts(_ptr: i64, _len: i64) {}

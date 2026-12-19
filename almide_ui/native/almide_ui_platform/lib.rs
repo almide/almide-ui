@@ -288,7 +288,7 @@ mod mobile {
         });
         if started.is_none() {
             REGISTERED.store(false, Ordering::SeqCst);
-            if let Some(done) = PENDING.lock().unwrap().take() { done(0, b"the file picker could not start".to_vec()) }
+            if let Some(done) = PENDING.lock().unwrap().take() { done(0, b"picker_unavailable".to_vec()) }
         }
     }
 
@@ -368,7 +368,7 @@ mod mobile {
         if let Err(e) = std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&path, data)) {
             return done(0, e.to_string().into_bytes());
         }
-        let Some(over) = root() else { return done(0, b"no window to present the share sheet over".to_vec()) };
+        let Some(over) = root() else { return done(0, b"no_window".to_vec()) };
         let done = Mutex::new(Some(done));
         let shown = path.to_string_lossy().into_owned();
         unsafe {
@@ -420,7 +420,7 @@ mod mobile {
     );
 
     pub fn open(accept: &str, done: super::Done) {
-        let Some(over) = root() else { return done(0, b"no window to present the picker over".to_vec()) };
+        let Some(over) = root() else { return done(0, b"no_window".to_vec()) };
         *PICKED.lock().unwrap() = Some(done);
         let kind = if accept.split(',').any(|a| a.trim().starts_with("text/")) { "public.text" } else { "public.item" };
         unsafe {

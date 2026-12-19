@@ -8,7 +8,7 @@ The guides are in [../guide](../guide/README.md).
 
 | module | | entries |
 |---|---|---|
-| [`almide_ui`](almide_ui.md) | the app: run, focus, keyboard, viewport, clipboard | 57 |
+| [`almide_ui`](almide_ui.md) | the app: run, focus, keyboard, viewport, clipboard | 59 |
 | [`almide_ui.view`](almide_ui.view.md) | views and modifiers: text, col, row, styles, events, accessibility | 78 |
 | [`almide_ui.widgets`](almide_ui.widgets.md) | standard controls: buttons, checkboxes, switches, sliders, dialogs… | 36 |
 | [`almide_ui.editor`](almide_ui.editor.md) | a multi-line text editor view | 41 |

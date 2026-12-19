@@ -397,14 +397,42 @@ fn apply_diagnostics(body: String) -> Unit = {
   problem_text = first
 }
 
-// What a failed run's phase (docs/abi.md §4.8) says, when the host sent a
-// code instead of a message.
+// What a failed run says (docs/abi.md §4.8): the host sends a phase and raw
+// data (a name, a number, the engine's or the browser's own message), and
+// the words are ours.
 fn failure_text(phase: String, error: String) -> String =
-  if error != "" then error
+  if phase == "wasi" then "the program calls the WASI function " + error + ", which the playground does not offer"
+  else if phase == "no_gpu" then (if error == "no_adapter" then "this browser has WebGPU but no graphics adapter it can use, so a GUI program cannot run" else "this browser has no WebGPU, so a GUI program cannot run")
+  else if phase == "gpu_lost" then "the program's GPU device was lost" + (if error != "" then " (" + error + ")" else "")
+  else if phase == "limit" then limit_text(error)
+  else if phase == "wgsl" then wgsl_text(error)
+  else if phase == "abi" then "the program does not export " + error
+  else if phase == "boot" then "the compiler did not load" + (if error != "" then " (" + error + ")" else "")
+  else if error != "" then error
   else if phase == "timeout" then "■ stopped: no answer within " + int.to_string(RUN_TIMEOUT_MS / 1000) + " s"
   else if phase == "fuel" then "the program ran too long handling one event (an endless loop?) and was stopped"
   else if phase == "worker" then "the compiler stopped unexpectedly"
   else error
+
+// "<what>:<limit>": a GUI program went past what the playground allows it.
+fn limit_text(error: String) -> String = {
+  let parts = string.split(error, ":")
+  let n = if list.len(parts) > 1 then parts[1] else ""
+  if parts[0] == "gpu_objects" then "the program made more than " + n + " GPU objects, the most the playground allows"
+  else if parts[0] == "texture_px" then "the program made a texture larger than " + n + " px, the most the playground allows"
+  else "the program went past a limit of the playground (" + error + ")"
+}
+
+// "<line>:<the browser's message>": a shader the GPU could not compile.
+fn wgsl_text(error: String) -> String = match string.index_of(error, ":") {
+  some(i) => "a shader does not compile, line " + string.take(error, i) + ": " + string.drop(error, i + 1),
+  none => "a shader does not compile: " + error,
+}
+
+// Phases that end a run that had started.
+fn at_run_phase(phase: String) -> Bool =
+  phase == "runtime" or phase == "fuel" or phase == "wasi" or phase == "no_gpu" or phase == "gpu_lost" or phase == "limit"
+  or phase == "wgsl" or phase == "abi"
 
 fn finish_run(ok_run: Bool, body: String) -> Unit = {
   running = false
@@ -423,7 +451,7 @@ fn finish_run(ok_run: Bool, body: String) -> Unit = {
   } else {
     let phase = field_str(body, "phase")
     let err_text = failure_text(phase, field_str(body, "error"))
-    let at_run = phase == "runtime" or phase == "fuel"
+    let at_run = at_run_phase(phase)
     last_run_ok = false
     last_run_error = (if at_run then "Runtime error:\n" else "Compile error:\n") + err_text
     if phase == "stopped" then status = "Stopped"

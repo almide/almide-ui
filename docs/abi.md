@@ -118,6 +118,16 @@ last ones hold); today they are `60 60 10 0 0`, `1000 2147483647 10 0 0`,
 ctrl or meta answer 0, every other key 1. A host that waits for the answer
 ignores them.
 
+Other events are answered the same way, by where they happen: rules the
+guest gives with `sys.event_answers(ptr, len)` (§4.1), little-endian i32s,
+six per rule — `kind, x, y, w, h, answer` (logical px). An event takes the
+answer of the first rule of its kind with `x <= event x < x + w` and
+`y <= event y < y + h`; with no such rule, or before any rules came, 0.
+Almide UI sends them after a frame's layout whenever they change
+(`events.wheel_rules`): today one `5 x y w h 1` per view that scrolls, its
+visible rect rounded out, so a wheel over it loses the page's default and
+any other wheel scrolls the page.
+
 Paste is not a key: Almide UI calls `clipboard_paste()` (§4.5) for the
 paste shortcut, and a browser delivers its own paste event as event 7 with
 `a = 3`.
@@ -176,6 +186,21 @@ the current context (thread-local) before calling `almide_ui.dispatch`, and the
 | `asset_read` | `(name_ptr, name_len, dst_ptr, dst_len) -> Int` | |
 | `exit` | `(code) -> Unit` | |
 | `key_answers` | `(ptr, len) -> Unit` | rules for answering keys without waiting (§2.2) |
+| `event_answers` | `(ptr, len) -> Unit` | rules for answering other events without waiting (§2.2) |
+| `host_texts` | `(ptr, len) -> Unit` | the words a page shows when the app cannot (below) |
+
+`host_texts` gives the words a host shows where the app cannot draw them:
+before it runs, or after it stopped. For each text, its code and its length
+in bytes (little-endian u32s), then its UTF-8. Codes: `1` the browser has no
+WebGPU, `2` it has no graphics adapter WebGPU can use, `3` the app stopped
+unexpectedly, `4` the label of the reload action offered with `3`. Almide UI
+gives them before `sys.run()` (`page_texts.defaults()`, which an app changes
+with `almide_ui.page_texts`). The web host keeps them (`host.texts`); when
+the browser cannot run the app it runs only the app's `main()`, without a
+GPU, to get them, and the page shows one by its code. When no text came (the
+app failed before giving them), the page shows the failure's code (for
+example `no_webgpu`), never words of its own. A native host keeps nothing:
+its window is the app.
 
 ### 4.2 `gpu` — WebGPU subset
 One implicit command encoder per frame. All sizes are physical pixels/bytes.
@@ -234,9 +259,15 @@ and what the node means, decided by Almide UI (`almide_ui/src/a11y_meaning.almd`
 checked state (8 tells which; without 512 an unset 8 says nothing),
 1024 a polite live region, 2048 an assertive one, 4096 its popup (32) is a
 list box (else a menu), 8192 text: the label is the node's content, not a
-name for it` (AccessKit reads it as the value). Hosts map each bit to the
+name for it` (AccessKit reads it as the value), `16384 its text takes more
+than one line` (ARIA `aria-multiline`; AccessKit has no attribute for it and
+says it with the role). Hosts map each bit to the
 platform's attribute and decide nothing from the role; the role only picks
-the platform's role.
+the platform's role, from a table by role: AccessKit's role
+(`almide_ui/native/a11y.rs`, `role_of`), ARIA's role and, where ARIA wants a
+native element, the element (`hosts/web/dom.js`, `ROLES` and `ELEMENTS`: a
+button is a `<button>`, everything else a `<div>`). A role a host's table
+does not have is a group (ARIA `group`, AccessKit `GenericContainer`).
 `a11y_announce(level, ptr, len)` (before each commit; level `1` polite,
 `2` assertive) is the whole text a live region of that level reads out
 now. A host that keeps page-level live regions (the web) shows it there; a
@@ -275,7 +306,8 @@ event data buffer.
   any file. The result body (status 200) is the same bytes on every host:
   the file name's length in bytes as a little-endian u32, the name (UTF-8,
   no directory), then the file's contents. `499`: cancelled; `0`: failed,
-  the body is why.
+  the body is why: the system's own message, or a host's code
+  (`picker_unavailable`, `no_window`), never words of the host's.
 * `file_save(name_ptr, name_len, ptr, len) -> Int`; the body of a 200 is the
   path it was saved to (empty on the web).
 
@@ -300,7 +332,16 @@ send codes, and the playground words them and picks the limits:
   text), `500` failed: `{phase, error}`, `phase` one of `compile`, `parse`,
   `runtime` (error: the trap), `fuel` (one event ran past its budget),
   `timeout`, `stopped`, `worker` (the compiler worker crashed; error: the
-  browser's message, maybe empty).
+  browser's message, maybe empty), `wasi` (the program called a WASI
+  function the host does not offer; error: its name), `no_gpu` (a GUI
+  program, but the browser cannot run one; error: `no_webgpu` or
+  `no_adapter`), `gpu_lost` (the program's GPU device was lost; error: the
+  browser's message, maybe empty), `limit` (a GUI program went past what the
+  host allows; error: `gpu_objects:<most>` or `texture_px:<most>`), `wgsl`
+  (a shader did not compile; error: `<line>:<the browser's message>`),
+  `abi` (the program does not export what the ABI needs; error: its name),
+  `boot` (the compiler service did not load; error: the browser's message).
+  Every failure is a code and raw data; the playground words it.
 
 ## 5. User GUI programs inside the playground
 
@@ -319,6 +360,11 @@ tells it from a console program. It is a second context running this same ABI.
   storage is an in-memory sandbox (it never sees the playground's keys).
 * Native (M4): the same `wgpu::Device`, an offscreen texture of the rectangle's
   size, composited by the playground with `gpu.external_texture(context_id)`.
+  The playground forwards input with `runner_gui_event` / `runner_gui_text`;
+  keys go as the host sent them (§2.2, `almide_ui.raw_key()`), and the
+  program's own Almide UI gives them their meaning. The program's
+  `a11y_announce` texts become live nodes of the window's tree; its other
+  nodes are not part of that tree yet.
 * Limits: GPU objects per context and texture size; a watchdog reports a
   program that stops answering (an endless loop) and Stop always works —
   it ends the Worker / context, and with it every GPU resource.
@@ -345,3 +391,9 @@ Changes from version 1:
   its sources (§4.8).
 - `sys.key_answers` (additive): the rules a host that cannot wait answers
   keys by (§2.2).
+- `sys.event_answers` (additive): the same for other events, by where they
+  happen (§2.2); a host no longer answers 1 for them by itself.
+- `sys.host_texts` (additive): the words a page shows when the app cannot
+  (§4.1); hosts report failures by code, never in words (§4.1, §4.8).
+- Accessibility flag 16384 (additive): more than one line (§4.4); hosts no
+  longer read it from role 14.

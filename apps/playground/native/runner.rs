@@ -43,6 +43,12 @@ fn json_str(s: &str) -> String {
     o
 }
 
+/// A trap's body: its phase and error (crate::pg_wasi::failure).
+fn failure_body(e: &wasmi::Error) -> Vec<u8> {
+    let (phase, error) = crate::pg_wasi::failure(e);
+    error_body(phase, &error)
+}
+
 fn error_body(phase: &str, error: &str) -> Vec<u8> {
     format!("{{\"phase\":{},\"error\":{}}}", json_str(phase), json_str(error)).into_bytes()
 }
@@ -164,7 +170,7 @@ fn run_console(id: i64, wasm: &[u8], data: HashMap<String, Vec<u8>>, stdin: Vec<
     };
     let fail = |e: wasmi::Error| match e.i32_exit_status() {
         Some(code) => done(code as i64),
-        None => { flush_out(id); (500, error_body("runtime", &e.to_string())) }
+        None => { flush_out(id); (500, failure_body(&e)) }
     };
     store.set_fuel(u64::MAX / 4).ok();
     let instance = match linker.instantiate_and_start(&mut store, &module) { Ok(i) => i, Err(e) => return fail(e) };
@@ -191,7 +197,7 @@ fn run_console(id: i64, wasm: &[u8], data: HashMap<String, Vec<u8>>, stdin: Vec<
                 let e = t.host_error();
                 return match e.i32_exit_status() {
                     Some(code) => done(code as i64),
-                    None => { flush_out(id); (500, error_body("runtime", &e.to_string())) }
+                    None => { flush_out(id); (500, failure_body(&e)) }
                 };
             }
             Err(e) => return fail(e),
@@ -246,6 +252,7 @@ pub fn runner_stop(id: i64) {
         let mut s = s.borrow_mut();
         if s.as_ref().is_some_and(|x| x.run_id == id) {
             if let Some(mut sess) = s.take() { sess.release(); }
+            quiet();
             ended = true;
         }
     });
@@ -257,12 +264,16 @@ pub fn runner_stop(id: i64) {
 
 // ── GUI programs (UI thread) ──
 
+/// A program that ended says nothing more.
+fn quiet() { for level in 1..=2 { crate::a11y::embedded_announce(level, String::new()); } }
+
 fn end_session(id: i64, end: End) {
     SESSION.with(|s| { if let Some(mut sess) = s.borrow_mut().take() { sess.release(); } });
+    quiet();
     flush_out(id);
     match end {
         End::Exit(code) => post_result(id, 200, format!("{{\"exitCode\":{code},\"compileMs\":0,\"runMs\":0}}").into_bytes()),
-        End::Error(e) => post_result(id, 500, error_body("runtime", &e)),
+        End::Error(phase, e) => post_result(id, 500, error_body(phase, &e)),
         End::OutOfFuel => post_result(id, 500, error_body("fuel", "")),
     }
 }
@@ -296,7 +307,7 @@ pub fn runner_gui_place(_x: f64, _y: f64, w: f64, h: f64, scale: f64) -> i64 {
     if let Some((id, wasm, data, stdin)) = pending {
         match Session::new(id, &wasm, data, stdin) {
             Ok(s) => SESSION.with(|cell| *cell.borrow_mut() = Some(s)),
-            Err(e) => { end_session(id, End::Error(e)); return 0 }
+            Err(end) => { end_session(id, end); return 0 }
         }
     }
     if w <= 1.0 || h <= 1.0 { return 0 }

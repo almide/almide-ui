@@ -3,10 +3,26 @@
 // sandbox. DOM work (events, IME, ARIA, cursor…) stays on the page: requests
 // go out as { t: "ui", op, args } and input comes back as { t: "ev", … }.
 // See gui.js for the page side and docs/abi.md §5.
-import { Host, gpuDevice } from "./host.js";
+import { Host, HostFailure, gpuDevice } from "./host.js";
 
 const post = (m, transfer) => self.postMessage(m, transfer || []);
 let host = null;
+
+// How the run failed, as docs/abi.md §4.8's { phase, error }: a code and raw
+// data, which the playground words. A trap's error is the engine's message.
+function failure(err) {
+  if (err instanceof HostFailure) {
+    const phase = { no_webgpu: "no_gpu", no_adapter: "no_gpu" }[err.code];
+    return phase ? { phase, error: err.code } : { phase: err.code, error: err.detail };
+  }
+  return { phase: "runtime", error: String(err && (err.stack || err.message) || err) };
+}
+const fail = (err) => {
+  const f = failure(err);
+  // a non-zero exit is the program's answer, not a failure
+  if (f.phase === "exit") post({ t: "exit", code: Number(f.error) });
+  else post({ t: "error", failure: f });
+};
 
 // The DomUi surface, forwarded to the page.
 class RemoteUi {
@@ -21,6 +37,7 @@ class RemoteUi {
   announce(level, text) { post({ t: "ui", op: "announce", args: [level, text] }); }
   cursor(k) { post({ t: "ui", op: "cursor", args: [k] }); }
   keyAnswers(rules) { post({ t: "ui", op: "keyAnswers", args: [rules] }); }
+  eventAnswers(rules) { post({ t: "ui", op: "eventAnswers", args: [rules] }); }
   title() {}
   location() {}
   openUrl(s) { post({ t: "ui", op: "openUrl", args: [s] }); }
@@ -38,17 +55,17 @@ self.onmessage = async (e) => {
   try {
     if (m.t === "start") {
       const device = await gpuDevice();
-      device.lost.then((info) => post({ t: "error", message: `GPU device lost: ${info.message}` }));
+      device.lost.then((info) => fail(new HostFailure("gpu_lost", info.message || "")));
       const ui = new RemoteUi({ width: m.width, height: m.height, scale: m.scale }, m.apple);
       host = new Host({
         device, canvas: m.canvas, headless: null, appId: "user", ui,
-        onError: (err) => post({ t: "error", message: String(err && err.message || err) }),
+        onError: fail,
         stdout: (fd, text) => { for (const line of text.split("\n")) post({ t: fd === 2 ? "stderr" : "stdout", line }); },
       });
       const put = host.put.bind(host);
       host.put = (obj) => {
-        if (host.handles.length - host.free.length > MAX_HANDLES) throw new Error(`resource limit: more than ${MAX_HANDLES} GPU objects`);
-        if (obj && obj.kind === "texture" && (obj.texture?.width > MAX_TEXTURE || obj.texture?.height > MAX_TEXTURE)) throw new Error(`resource limit: texture larger than ${MAX_TEXTURE}px`);
+        if (host.handles.length - host.free.length > MAX_HANDLES) throw new HostFailure("limit", `gpu_objects:${MAX_HANDLES}`);
+        if (obj && obj.kind === "texture" && (obj.texture?.width > MAX_TEXTURE || obj.texture?.height > MAX_TEXTURE)) throw new HostFailure("limit", `texture_px:${MAX_TEXTURE}`);
         return put(obj);
       };
       for (const [name, bytes] of Object.entries(m.assets || {})) host.assets.set(name, bytes);
@@ -69,6 +86,6 @@ self.onmessage = async (e) => {
       post({ t: "pong", n: m.n });
     }
   } catch (err) {
-    post({ t: "error", message: String(err && err.stack || err) });
+    fail(err);
   }
 };

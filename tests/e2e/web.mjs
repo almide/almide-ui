@@ -359,6 +359,12 @@ try {
     // typing keys keep the browser's default, Enter and Ctrl+A lose it
     const prevented = await ev(`pg.guiKeys([{ key: "a" }, { key: " " }, { key: "A", shiftKey: true }, { key: "Enter" }, { key: "a", ctrlKey: true }])`);
     assert(JSON.stringify(prevented) === "[false,false,false,true,true]", `key defaults kept/prevented: ${JSON.stringify(prevented)}`);
+    // and other events by where they are (sys.event_answers): a wheel over
+    // the text field (it scrolls) loses the page's default, one over
+    // "Clear completed" keeps it
+    const mid = (label) => { const n = g.nodes.find((m) => m.label === label); return `${n.x + n.w / 2}, ${n.y + n.h / 2}`; };
+    const wheels = [await ev(`pg.guiWheel(${mid("New task")})`), await ev(`pg.guiWheel(${mid("Clear completed")})`)];
+    assert(JSON.stringify(wheels) === "[true,false]", `wheel defaults prevented/kept: ${JSON.stringify(wheels)}`);
     const at = (label) => { const n = g.nodes.find((m) => m.label === label); if (!n) throw new Error(`no ${label} in ${g.nodes.map((m) => m.label)}`); return [g.x + n.x + n.w / 2, g.y + n.y + n.h / 2]; };
     const click = async ([x, y]) => {
       for (const type of ["mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mousePressed" ? 1 : 0, clickCount: 1 });

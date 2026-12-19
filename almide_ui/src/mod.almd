@@ -20,6 +20,8 @@ import self.keys as keys
 import self.a11y_meaning as meaning
 import self.file_body as file_body
 import self.script as script
+import self.events as events
+import self.page_texts as page_text
 
 // An app: its view (called whenever the UI is redrawn) and handlers for
 // what views do not handle themselves. Build it with `app(view)` and the
@@ -33,6 +35,7 @@ type App = {
   on_text: effect (Int, String) -> Bool,      // (kind, text) -> handled
   on_frame: effect (Float) -> Bool,           // (time ms) -> wants another frame
   on_result: effect (Int, Int, Bytes) -> Unit, // async request (id, status, body)
+  page_texts: List[(Int, String)],            // (code, text): see page_texts
 }
 
 // An app that draws `view()` on a white background and handles no keys,
@@ -44,6 +47,7 @@ pub fn app(view: () -> v.View) -> App = {
   on_text: (kind, s) => false,
   on_frame: (t) => false,
   on_result: (id, status, body) => (),
+  page_texts: page_text.defaults(),
 }
 
 // The colour behind the views (and under the safe-area insets).
@@ -62,6 +66,12 @@ pub fn on_frame(a: App, f: effect (Float) -> Bool) -> App = { ...a, on_frame: f 
 // The answer to an asynchronous host request (an HTTP fetch, a file picker):
 // f(id, status, body).
 pub fn on_result(a: App, f: effect (Int, Int, Bytes) -> Unit) -> App = { ...a, on_result: f }
+// What the web page shows when the app cannot show it itself, as (code,
+// text): 1 the browser has no WebGPU, 2 it has no graphics adapter WebGPU
+// can use, 3 the app stopped unexpectedly, 4 the label of the reload link
+// shown with 3 (docs/abi.md §4.1). These replace the defaults of the same
+// codes.
+pub fn page_texts(a: App, texts: List[(Int, String)]) -> App = { ...a, page_texts: page_text.with(a.page_texts, texts) }
 
 // Change the running app's background (the colour around the views, e.g.
 // under the safe-area insets) — for apps that switch themes.
@@ -159,6 +169,8 @@ pub fn run(a: App) -> Unit = {
   current = a
   // first, for a host that cannot wait for a key's answer (docs/abi.md §2.2)
   sys.key_answers(ffi.region(keys.encode_rules(keys.async_rules())))
+  // and the words for a page that cannot run the app, or whose app stopped
+  sys.host_texts(ffi.region(page_text.encode(a.page_texts)))
   sys.run()
 }
 
@@ -472,10 +484,18 @@ effect fn text_event(a: Int, t: String, b: Int) -> Int = {
 // that cannot read it on demand delivers the paste on its own). Answering
 // true tells the host the key is used up: it types nothing.
 effect fn key_event(phase: Int, raw: Int, mods: Int) -> Bool = {
+  key_raw = raw
   let code = keys.app_code(raw, is_shortcut(mods))
   let pasted = keys.is_paste(code) and is_shortcut(mods) and phase != 1 and clip.clipboard_paste() == 1
   pasted or key(phase, code, mods)! or keys.types_nothing(raw, mods, web_platform())
 }
+
+var key_raw = 0
+// The key being handled as the host sent it (docs/abi.md §2.2), before the
+// meaning Almide UI gives it: for a view that passes keys on to another
+// Almide UI program (the playground's program window), which gives them
+// its own meaning.
+pub fn raw_key() -> Int = key_raw
 
 fn web_platform() -> Bool = {
   if platform_id == 0 then platform_id = sys.platform() else ()
@@ -520,6 +540,34 @@ effect fn key(phase: Int, code: Int, mods: Int) -> Bool = {
   if handled then invalidate() else ()
   handled
 }
+
+// The answers a host that cannot wait gives events other than keys
+// (docs/abi.md §2.2): a wheel over a view that scrolls is used up. Sent
+// when they change.
+var event_rules: List[Int] = []
+fn send_event_answers() -> Unit = {
+  var shown: List[(Float, Float, Float, Float)] = []
+  let n = int.min(list.len(frame_views), list.len(frame_rects))
+  for i in 0..<n {
+    if frame_views[i].wheel or frame_views[i].scroller then list.push(shown, visible(frame_rects[i])) else ()
+  }
+  let rules = events.wheel_rules(shown)
+  if rules != event_rules then {
+    event_rules = rules
+    sys.event_answers(ffi.region(keys.encode_rules(rules)))
+  } else ()
+}
+
+// The part of `r` its clip leaves (x, y, w, h), maybe empty.
+fn visible(r: lay.LayoutRect) -> (Float, Float, Float, Float) =
+  if r.clip_w < 0.0 then (r.x, r.y, r.w, r.h)
+  else {
+    let x0 = float.max(r.x, r.clip_x)
+    let y0 = float.max(r.y, r.clip_y)
+    let x1 = float.min(r.x + r.w, r.clip_x + r.clip_w)
+    let y1 = float.min(r.y + r.h, r.clip_y + r.clip_h)
+    (x0, y0, float.max(0.0, x1 - x0), float.max(0.0, y1 - y0))
+  }
 
 // Lines are 40 px for line-unit wheels.
 fn wheel(x: Float, y: Float, dx: Float, dy: Float, unit: Int) -> Bool = {
@@ -666,6 +714,7 @@ fn render() -> Unit = {
   frame_over = overlay_marks(frame_views)
   let rects = free_overlays(frame_views, frame_over, apply_scrolls(frame_views, laid))
   frame_rects = rects
+  send_event_answers()
   tx.begin_frame()
   caret_w = -1.0
   snaidhm.begin(int.from_saturating(float.ceil(width * scale)), int.from_saturating(float.ceil(height * scale)))

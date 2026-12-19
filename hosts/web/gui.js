@@ -2,28 +2,36 @@
 // (gui-worker.js) as an OffscreenCanvas, with a DomUi translating DOM input
 // into ABI events for it. The playground places the overlay where its Visual
 // pane is (runner_gui_place) and tears the session down on Stop.
-import { DomUi, EV, appleOS, keyAnswer } from "./dom.js";
+import { DomUi, EV, appleOS, keyAnswer, eventAnswer } from "./dom.js";
 
 export class GuiSession {
   // wasm: Uint8Array; assets: { name: Uint8Array } (fonts); callbacks:
   // hangMs: silence after which onHang is called (0: never); callbacks:
-  // onStdout(line, isErr), onExit(code), onError(message), onHang(seconds).
+  // onStdout(line, isErr), onExit(code), onError({ phase, error }) (a code
+  // and raw data, docs/abi.md §4.8), onHang(seconds).
   constructor({ wasm, assets, hangMs = 0, onStdout, onExit, onError, onHang }) {
     this.cb = { onStdout, onExit, onError, onHang };
     this.hangMs = hangMs;
     this.ended = false;
     const c = (this.canvas = document.createElement("canvas"));
     Object.assign(c.style, { position: "fixed", left: "0px", top: "0px", width: "1px", height: "1px", display: "none", zIndex: "10", outline: "none" });
-    c.setAttribute("aria-label", "Program window");
+    // pixels only: the playground names the window in its own tree (the
+    // node it lays this canvas over), and the program's ARIA overlay says
+    // what is in it
+    c.setAttribute("aria-hidden", "true");
     document.body.appendChild(c);
     this.worker = new Worker(new URL("./gui-worker.js", import.meta.url), { type: "module" });
     this.pendingData = null;
     const self = this;
     // The DomUi target: forward everything to the worker.
     this.proxy = {
-      // The answer comes later, so a key takes the one the program's rules
-      // give (sys.key_answers, docs/abi.md §2.2); other events answer 1.
-      dispatch: (...args) => { self.post({ t: "ev", args, data: self.pendingData }); return args[0] === EV.KEY ? keyAnswer(self.ui.keyRules, args[2], args[3]) : 1; },
+      // The answer comes later, so an event takes the one the program's
+      // rules give (docs/abi.md §2.2): a key by its code and mods
+      // (sys.key_answers), any other event by where it is (sys.event_answers).
+      dispatch: (...args) => {
+        self.post({ t: "ev", args, data: self.pendingData });
+        return args[0] === EV.KEY ? keyAnswer(self.ui.keyRules, args[2], args[3]) : eventAnswer(self.ui.eventRules, args[0], args[3], args[4]);
+      },
       withEvent: (data, f) => { self.pendingData = data; try { return f(); } finally { self.pendingData = null; } },
       schedule: () => {},
       deliver: (id, status, body) => self.post({ t: "deliver", id, status, body }),
@@ -31,7 +39,7 @@ export class GuiSession {
     };
     this.ui = new DomUi(c, this.proxy);
     this.worker.onmessage = (e) => this.onMessage(e.data);
-    this.worker.onerror = (e) => this.fail(e.message || "worker error");
+    this.worker.onerror = (e) => this.fail({ phase: "runtime", error: e.message || "" });
     this.started = false;
     this.wasm = wasm;
     this.assets = assets;
@@ -65,7 +73,7 @@ export class GuiSession {
     else if (m.t === "stdout" || m.t === "stderr") this.cb.onStdout?.(m.line, m.t === "stderr");
     else if (m.t === "pong") this.lastPong = performance.now();
     else if (m.t === "exit") this.end(() => this.cb.onExit?.(m.code));
-    else if (m.t === "error") this.fail(m.message);
+    else if (m.t === "error") this.fail(m.failure);
   }
 
   // A program stuck in a loop stops answering pings; report it (Stop still works).
@@ -76,7 +84,7 @@ export class GuiSession {
     this.post({ t: "ping", n: ++this.pingN });
   }
 
-  fail(message) { this.end(() => this.cb.onError?.(message)); }
+  fail(failure) { this.end(() => this.cb.onError?.(failure)); }
 
   end(report) {
     if (this.ended) return;

@@ -15,6 +15,25 @@ const EINVAL: i32 = 28;
 const ENOENT: i32 = 44;
 const ENOSYS: i32 = 52;
 
+/// A WASI function the playground does not offer, called where it has no
+/// result to say ENOSYS with: the run fails with phase `wasi` and the
+/// function's name (docs/abi.md §4.8), which the playground words.
+#[derive(Debug)]
+pub struct Unsupported(pub String);
+impl std::fmt::Display for Unsupported {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str(&self.0) }
+}
+impl wasmi::errors::HostError for Unsupported {}
+
+/// A failed run's phase and error (docs/abi.md §4.8): `wasi` and the
+/// function's name, else `runtime` and the engine's message.
+pub fn failure(e: &Error) -> (&'static str, String) {
+    match e.downcast_ref::<Unsupported>() {
+        Some(u) => ("wasi", u.0.clone()),
+        None => ("runtime", e.to_string()),
+    }
+}
+
 pub struct OpenFile { name: String, pos: usize, write: bool }
 
 pub struct WasiCtx {
@@ -168,7 +187,7 @@ pub fn link<T: WasiHost + 'static>(linker: &mut Linker<T>, module: &Module) -> R
         let _ = linker.func_new(M, &name, ft.clone(), move |_c, _args, results: &mut [Val]| {
             match (ft2.results().first(), results.first_mut()) {
                 (Some(_), Some(r)) => { *r = Val::I32(ENOSYS); Ok(()) }
-                _ => Err(Error::new(format!("WASI {what} is not supported here"))),
+                _ => Err(Error::host(Unsupported(what.clone()))),
             }
         });
     }

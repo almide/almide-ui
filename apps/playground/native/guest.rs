@@ -114,6 +114,10 @@ pub fn sys_script_note(_c: &mut Caller<'_, Guest>, _p: i64, _l: i64) {}
 // The native playground calls a program's dispatcher and waits for its
 // answer, so it needs no key answers (docs/abi.md §2.2).
 pub fn sys_key_answers(_c: &mut Caller<'_, Guest>, _p: i64, _l: i64) {}
+pub fn sys_event_answers(_c: &mut Caller<'_, Guest>, _p: i64, _l: i64) {}
+// A program's failures reach the playground as codes (docs/abi.md §4.8),
+// which the playground words; the program's own texts are for a page.
+pub fn sys_host_texts(_c: &mut Caller<'_, Guest>, _p: i64, _l: i64) {}
 
 // ── text_input: the caret rect, which the playground hands to the IME ──
 pub fn text_input_ime_begin(c: &mut Caller<'_, Guest>, x: f64, y: f64, w: f64, h: f64) { c.data_mut().ime = Some((x, y, w, h)); }
@@ -131,7 +135,12 @@ pub fn a11y_a11y_value(c: &mut Caller<'_, Guest>, id: i64, p: i64, l: i64) {
     let v = guest_string(c, p, l);
     if let Some(n) = c.data_mut().a11y_building.iter_mut().rev().find(|n| n.id == id) { n.value = Some(v); }
 }
-pub fn a11y_a11y_announce(_c: &mut Caller<'_, Guest>, _level: i64, _p: i64, _l: i64) {}
+// What the program's live regions read out: the window's tree carries it
+// (the program's own nodes are not part of that tree).
+pub fn a11y_a11y_announce(c: &mut Caller<'_, Guest>, level: i64, p: i64, l: i64) {
+    let text = guest_string(c, p, l);
+    crate::a11y::embedded_announce(level, text);
+}
 pub fn a11y_a11y_commit(c: &mut Caller<'_, Guest>, _focus: i64) {
     let g = c.data_mut();
     g.a11y = std::mem::take(&mut g.a11y_building);
@@ -183,8 +192,15 @@ pub struct Session {
     pub started_at: f64,
 }
 
-/// How a GUI program ended. `OutOfFuel`: one event ran past its budget.
-pub enum End { Exit(i64), Error(String), OutOfFuel }
+/// How a GUI program ended. `Error`: a failed run's phase and error
+/// (docs/abi.md §4.8). `OutOfFuel`: one event ran past its budget.
+pub enum End { Exit(i64), Error(&'static str, String), OutOfFuel }
+
+fn trap(e: &wasmi::Error) -> End {
+    let (phase, error) = crate::pg_wasi::failure(e);
+    End::Error(phase, error)
+}
+fn broken(e: impl std::fmt::Display) -> End { End::Error("runtime", e.to_string()) }
 
 thread_local! {
     pub static SESSION: RefCell<Option<Session>> = const { RefCell::new(None) };
@@ -194,11 +210,11 @@ thread_local! {
 pub static PENDING: Mutex<Option<(i64, Vec<u8>, HashMap<String, Vec<u8>>, Vec<u8>)>> = Mutex::new(None);
 
 impl Session {
-    pub fn new(run_id: i64, wasm: &[u8], files: HashMap<String, Vec<u8>>, stdin: Vec<u8>) -> Result<Session, String> {
+    pub fn new(run_id: i64, wasm: &[u8], files: HashMap<String, Vec<u8>>, stdin: Vec<u8>) -> Result<Session, End> {
         let mut cfg = Config::default();
         cfg.consume_fuel(true);
         let engine = Engine::new(&cfg);
-        let module = Module::new(&engine, wasm).map_err(|e| e.to_string())?;
+        let module = Module::new(&engine, wasm).map_err(broken)?;
         let sink = Box::new(move |fd: i32, bytes: &[u8]| crate::runner::stream_out(run_id, fd, bytes));
         let guest = Guest {
             wasi: WasiCtx::new(files, stdin, sink),
@@ -207,10 +223,10 @@ impl Session {
         };
         let mut store = Store::new(&engine, guest);
         let mut linker = Linker::<Guest>::new(&engine);
-        crate::guest_abi::link(&mut linker).map_err(|e| e.to_string())?;
-        crate::pg_wasi::link(&mut linker, &module).map_err(|e| e.to_string())?;
-        let instance = linker.instantiate_and_start(&mut store, &module).map_err(|e| e.to_string())?;
-        let event = instance.get_typed_func::<(i64, i64, i64, f64, f64, f64, f64), i64>(&store, "almide_ui_event").map_err(|e| e.to_string())?;
+        crate::guest_abi::link(&mut linker).map_err(broken)?;
+        crate::pg_wasi::link(&mut linker, &module).map_err(broken)?;
+        let instance = linker.instantiate_and_start(&mut store, &module).map_err(|e| trap(&e))?;
+        let event = instance.get_typed_func::<(i64, i64, i64, f64, f64, f64, f64), i64>(&store, "almide_ui_event").map_err(broken)?;
         let ctx = Rc::new(RefCell::new(GpuContext::new()));
         let mut s = Session { run_id, store, event, ctx, size: (0.0, 0.0, 1.0), animating: false, tex: 0, tex_px: (0, 0), started_at: crate::sys::now_ms() };
         // main(): sets up the Almide UI app (and returns; the host drives it).
@@ -219,7 +235,7 @@ impl Session {
             let ctx = s.ctx.clone();
             let r = gpu::enter(&ctx, || start.call(&mut s.store, ()));
             if let Err(e) = r {
-                if e.i32_exit_status() != Some(0) { return Err(e.to_string()) }
+                if e.i32_exit_status() != Some(0) { return Err(trap(&e)) }
             }
         }
         Ok(s)
@@ -237,7 +253,7 @@ impl Session {
             Err(e) => match e.i32_exit_status() {
                 Some(code) => Err(End::Exit(code as i64)),
                 None if matches!(e.as_trap_code(), Some(wasmi::TrapCode::OutOfFuel)) => Err(End::OutOfFuel),
-                None => Err(End::Error(e.to_string())),
+                None => Err(trap(&e)),
             },
         }
     }

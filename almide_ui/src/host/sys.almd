@@ -87,3 +87,11 @@ fn script_note(data: Region) -> Unit = _
 @extern(wasm, "sys", "key_answers")
 @extern(rust, "crate::almide_ui_abi", "key_answers")
 fn key_answers(data: Region) -> Unit = _
+
+@extern(wasm, "sys", "event_answers")
+@extern(rust, "crate::almide_ui_abi", "event_answers")
+fn event_answers(data: Region) -> Unit = _
+
+@extern(wasm, "sys", "host_texts")
+@extern(rust, "crate::almide_ui_abi", "host_texts")
+fn host_texts(data: Region) -> Unit = _

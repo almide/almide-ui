@@ -14,20 +14,26 @@
   #unsupported { display: none; font: 15px/1.5 system-ui, sans-serif; padding: 32px; max-width: 560px; }
 </style>
 <canvas id="app" aria-label="__NAME__"></canvas>
-<p id="crashed" role="alert" style="display:none;position:fixed;left:16px;bottom:16px;margin:0;padding:12px 16px;border-radius:8px;background:#d94f5e;color:#f0e8e9;font:14px/1.4 system-ui,sans-serif;z-index:100">__NAME__ stopped unexpectedly. <a href="" style="color:inherit;font-weight:600">Reload</a></p>
-<p id="unsupported">__NAME__ needs WebGPU. Use a current version of Chrome, Edge, Safari or Firefox with WebGPU turned on.</p>
+<p id="crashed" role="alert" style="display:none;position:fixed;left:16px;bottom:16px;margin:0;padding:12px 16px;border-radius:8px;background:#d94f5e;color:#f0e8e9;font:14px/1.4 system-ui,sans-serif;z-index:100"><span></span> <a href="" style="color:inherit;font-weight:600"></a></p>
+<p id="unsupported"></p>
 <script type="module">
-import { start, UnsupportedError } from "./host.js";
+import { start, UnsupportedError, TEXT } from "./host.js";
 import { options } from "./boot.js";
 
 try {
-  window.almide_ui = await start({ ...(await options()), canvas: document.getElementById("app"), onError: (e) => {
+  window.almide_ui = await start({ ...(await options()), canvas: document.getElementById("app"), onError: (e, host) => {
     console.error(e);
-    document.getElementById("crashed").style.display = "block";
+    // the words are the app's (docs/abi.md §4.1); without them, the code
+    const box = document.getElementById("crashed");
+    box.querySelector("span").textContent = host.texts.get(TEXT.STOPPED) || e.code || e.name;
+    box.querySelector("a").textContent = host.texts.get(TEXT.RELOAD) || "↻";
+    box.style.display = "block";
   } });
 } catch (e) {
   if (!(e instanceof UnsupportedError)) throw e;
   document.getElementById("app").remove();
-  document.getElementById("unsupported").style.display = "block";
+  const p = document.getElementById("unsupported");
+  p.textContent = e.text || e.code;
+  p.style.display = "block";
 }
 </script>

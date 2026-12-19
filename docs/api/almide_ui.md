@@ -25,6 +25,7 @@ type App = {
   on_text: effect (Int, String) -> Bool,      // (kind, text) -> handled
   on_frame: effect (Float) -> Bool,           // (time ms) -> wants another frame
   on_result: effect (Int, Int, Bytes) -> Unit, // async request (id, status, body)
+  page_texts: List[(Int, String)],            // (code, text): see page_texts
 }
 ```
 
@@ -88,6 +89,18 @@ pub fn on_result(a: App, f: effect (Int, Int, Bytes) -> Unit) -> App
 
 The answer to an asynchronous host request (an HTTP fetch, a file picker):
 f(id, status, body).
+
+### `page_texts`
+
+```almide
+pub fn page_texts(a: App, texts: List[(Int, String)]) -> App
+```
+
+What the web page shows when the app cannot show it itself, as (code,
+text): 1 the browser has no WebGPU, 2 it has no graphics adapter WebGPU
+can use, 3 the app stopped unexpectedly, 4 the label of the reload link
+shown with 3 (docs/abi.md §4.1). These replace the defaults of the same
+codes.
 
 ### `set_background`
 
@@ -336,6 +349,17 @@ The host's entry point: every event comes through here (docs/abi.md §2).
 Apps do not call it; tests can, to drive an app without a host. It is an
 effect fn: the host fills event payloads and assets into Regions, and the
 handlers it runs may read storage and assets too.
+
+### `raw_key`
+
+```almide
+pub fn raw_key() -> Int
+```
+
+The key being handled as the host sent it (docs/abi.md §2.2), before the
+meaning Almide UI gives it: for a view that passes keys on to another
+Almide UI program (the playground's program window), which gives them
+its own meaning.
 
 ### `asset`
 
