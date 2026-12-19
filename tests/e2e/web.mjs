@@ -355,6 +355,10 @@ try {
     await until(`(pg) => pg.gui()?.nodes.some((n) => n.label === "Edited")`, 20000);
     let g = await gui();
     assert(g.w > 300 && g.h > 300, `window ${g.w}x${g.h}`);
+    // the page answers keys by the rules the program gave (sys.key_answers):
+    // typing keys keep the browser's default, Enter and Ctrl+A lose it
+    const prevented = await ev(`pg.guiKeys([{ key: "a" }, { key: " " }, { key: "A", shiftKey: true }, { key: "Enter" }, { key: "a", ctrlKey: true }])`);
+    assert(JSON.stringify(prevented) === "[false,false,false,true,true]", `key defaults kept/prevented: ${JSON.stringify(prevented)}`);
     const at = (label) => { const n = g.nodes.find((m) => m.label === label); if (!n) throw new Error(`no ${label} in ${g.nodes.map((m) => m.label)}`); return [g.x + n.x + n.w / 2, g.y + n.y + n.h / 2]; };
     const click = async ([x, y]) => {
       for (const type of ["mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mousePressed" ? 1 : 0, clickCount: 1 });

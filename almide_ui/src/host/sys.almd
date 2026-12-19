@@ -83,3 +83,7 @@ fn set_location(data: Region) -> Unit = _
 @extern(wasm, "sys", "script_note")
 @extern(rust, "crate::almide_ui_abi", "script_note")
 fn script_note(data: Region) -> Unit = _
+
+@extern(wasm, "sys", "key_answers")
+@extern(rust, "crate::almide_ui_abi", "key_answers")
+fn key_answers(data: Region) -> Unit = _

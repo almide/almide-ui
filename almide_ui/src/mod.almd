@@ -157,6 +157,8 @@ var a11y_cache: List[(String, String)] = []
 // the event loop; on the desktop this returns when the window closes.
 pub fn run(a: App) -> Unit = {
   current = a
+  // first, for a host that cannot wait for a key's answer (docs/abi.md §2.2)
+  sys.key_answers(ffi.region(keys.encode_rules(keys.async_rules())))
   sys.run()
 }
 

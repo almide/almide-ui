@@ -104,9 +104,19 @@ Escape and whether a held modifier stops a key from typing are Almide UI's
 A key's text follows it as event 7 (commit), unless the key event answered
 1: then the host drops it — the web host calls `preventDefault()` on the
 `keydown`, a native host does not send the text. Control characters are
-never sent as text. A host that cannot wait for the answer (the web page
-forwarding to a user GUI program's Worker, §5) assumes 0 for Space and for
-characters without ctrl or meta, and 1 for every other key.
+never sent as text.
+
+A host that cannot wait for the answer (the web page forwarding to a user
+GUI program's Worker, §5) answers by rules the guest gives with
+`sys.key_answers(ptr, len)` (§4.1): little-endian i32s, five per rule —
+`first code, last code, mods mask, mods value, answer`. A key takes the
+answer of the first rule with `first <= code <= last` and
+`mods & mask == value`; with no such rule, or before any rules came, 0.
+Almide UI gives them before `sys.run()` and again whenever they change (the
+last ones hold); today they are `60 60 10 0 0`, `1000 2147483647 10 0 0`,
+`0 2147483647 0 0 1` (`keys.async_rules()`): Space and characters without
+ctrl or meta answer 0, every other key 1. A host that waits for the answer
+ignores them.
 
 Paste is not a key: Almide UI calls `clipboard_paste()` (§4.5) for the
 paste shortcut, and a browser delivers its own paste event as event 7 with
@@ -165,6 +175,7 @@ the current context (thread-local) before calling `almide_ui.dispatch`, and the
 | `asset_len` | `(name_ptr, name_len) -> Int` | bundled read-only files; `-1` if absent |
 | `asset_read` | `(name_ptr, name_len, dst_ptr, dst_len) -> Int` | |
 | `exit` | `(code) -> Unit` | |
+| `key_answers` | `(ptr, len) -> Unit` | rules for answering keys without waiting (§2.2) |
 
 ### 4.2 `gpu` — WebGPU subset
 One implicit command encoder per frame. All sizes are physical pixels/bytes.
@@ -332,3 +343,5 @@ Changes from version 1:
 - Event 11: iOS sends its Dynamic Type category, not a size (§2).
 - `runner_run` gets the program's data files and standard input apart from
   its sources (§4.8).
+- `sys.key_answers` (additive): the rules a host that cannot wait answers
+  keys by (§2.2).

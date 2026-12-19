@@ -339,3 +339,7 @@ pub fn script_note(ptr: i64, len: i64) {
 }
 
 pub fn take_script_note() -> String { SCRIPT_NOTE.with(|n| std::mem::take(&mut *n.borrow_mut())) }
+
+/// How a host that cannot wait for a key's answer answers it (docs/abi.md
+/// §2.2). This host calls the dispatcher and waits, so it keeps nothing.
+pub fn key_answers(_ptr: i64, _len: i64) {}

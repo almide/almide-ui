@@ -27,3 +27,34 @@ test "a held ctrl or meta types nothing, except on the web" {
   assert_eq(keys.types_nothing(1097, 2, true), false)
   assert_eq(keys.types_nothing(11, 2, false), false)
 }
+
+// What docs/abi.md §2.2 tells a host to do with the rules.
+fn answer(rules: List[Int], code: Int, mods: Int) -> Int = {
+  var out = -1
+  var i = 0
+  while out < 0 and i + 4 < list.len(rules) {
+    if code >= rules[i] and code <= rules[i + 1] and int.band(mods, rules[i + 2]) == rules[i + 3] then out = rules[i + 4] else ()
+    i = i + 5
+  }
+  if out < 0 then 0 else out
+}
+
+test "a host that cannot wait: typing keys are not used up, the rest are" {
+  let r = keys.async_rules()
+  assert_eq(answer(r, 1097, 0), 0)
+  assert_eq(answer(r, 1065, 1), 0)
+  assert_eq(answer(r, 60, 4), 0)
+  assert_eq(answer(r, 1097, 2), 1)
+  assert_eq(answer(r, 1097, 8), 1)
+  assert_eq(answer(r, 60, 2), 1)
+  assert_eq(answer(r, 1, 0), 1)
+  assert_eq(answer(r, 62, 0), 1)
+}
+
+test "the rules cross as little-endian i32" {
+  let b = keys.encode_rules([60, 2147483647])
+  assert_eq(bytes.len(b), 8)
+  assert_eq(bytes.get(b, 0) ?? -1, 60)
+  assert_eq(bytes.get(b, 4) ?? -1, 255)
+  assert_eq(bytes.get(b, 7) ?? -1, 127)
+}

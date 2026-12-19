@@ -7,7 +7,7 @@
 // invisible textarea and an ARIA overlay; every visible pixel comes from the
 // guest via snaidhm.
 
-import { EV, DomUi, NullUi, appleOS } from "./dom.js";
+import { EV, DomUi, NullUi, appleOS, keyRules } from "./dom.js";
 export { SCRIPT } from "./dom.js";
 
 const enc = new TextEncoder();
@@ -262,6 +262,7 @@ export class Host {
       launch_read: (p, n) => self.fill(enc.encode(self.launchString()), p, n),
       set_location: (p, n) => { if (!self.headless) self.ui.location(self.str(p, n)); },
       script_note: (p, n) => { self.scriptNote = self.str(p, n); },
+      key_answers: (p, n) => self.ui.keyAnswers?.(keyRules(self.bytes(p, n))),
     };
 
     const text_input = {
