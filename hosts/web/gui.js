@@ -2,7 +2,7 @@
 // (gui-worker.js) as an OffscreenCanvas, with a DomUi translating DOM input
 // into ABI events for it. The playground places the overlay where its Visual
 // pane is (runner_gui_place) and tears the session down on Stop.
-import { DomUi, appleOS } from "./dom.js";
+import { DomUi, EV, appleOS, typesText } from "./dom.js";
 
 export class GuiSession {
   // wasm: Uint8Array; assets: { name: Uint8Array } (fonts); callbacks:
@@ -19,7 +19,9 @@ export class GuiSession {
     const self = this;
     // The DomUi target: forward everything to the worker.
     this.proxy = {
-      dispatch: (...args) => { self.post({ t: "ev", args, data: self.pendingData }); return 1; },
+      // The answer comes later, so it is assumed (docs/abi.md §2.2): a key
+      // that types text is not handled, everything else is.
+      dispatch: (...args) => { self.post({ t: "ev", args, data: self.pendingData }); return args[0] === EV.KEY && typesText(args[2], args[3]) ? 0 : 1; },
       withEvent: (data, f) => { self.pendingData = data; try { return f(); } finally { self.pendingData = null; } },
       schedule: () => {},
       deliver: (id, status, body) => self.post({ t: "deliver", id, status, body }),

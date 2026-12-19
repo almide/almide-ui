@@ -78,6 +78,7 @@ NAMESPACES = {
     ]),
     "clipboard": ("almide_ui/src/host/clipboard.almd", "crate::clipboard", [
         ("clipboard_write", [("ptr", I), ("len", I)], U),
+        ("clipboard_paste", [], I),
     ]),
     "storage": ("almide_ui/src/host/storage.almd", "crate::storage", [
         ("storage_len", [("key_ptr", I), ("key_len", I)], I),

@@ -67,7 +67,7 @@ events, calling `almide_ui_event`.
 | 3 | frame | – | – | time ms | – | – | – | 1 = wants another frame |
 | 4 | pointer | phase (§2.1) | pointer id | x | y | buttons | mods | 1 = handled |
 | 5 | wheel | mods | 0 line / 1 pixel | x | y | dx | dy | 1 = handled |
-| 6 | key | 0 down / 1 up / 2 repeat | key code (§2.2) | mods | – | – | – | 1 = handled |
+| 6 | key | 0 down / 1 up / 2 repeat | key code (§2.2) | mods | – | – | – | 1 = handled: the key types nothing (§2.2) |
 | 7 | text | 0 commit / 1 preedit / 2 preedit end / 3 paste | preedit cursor (bytes) | – | – | – | – | 1 = handled |
 | 8 | focus | 0 lost / 1 gained | – | – | – | – | – | 0 |
 | 9 | lifecycle | 0 paused / 1 resumed / 2 low memory / 3 will terminate | – | – | – | – | – | 0 |
@@ -85,20 +85,36 @@ until the dispatcher returns.
 `pointer id >= 1` per finger; mouse is id `0`.
 
 ### 2.2 Keys and modifiers
-`mods` bits: `1 shift, 2 ctrl, 4 alt, 8 meta(cmd/win)`. `shortcut` (ctrl on
-Linux/Windows, meta on Apple) is resolved by Almide UI, not the host.
+`mods` bits: `1 shift, 2 ctrl, 4 alt, 8 meta(cmd/win)`.
 
-Key codes are layout-independent physical names for control keys; printable
-characters arrive as text events, not keys:
+Hosts report every key as it is and decide nothing about what it means.
+Shortcuts (`ctrl` on Linux/Windows, `meta` on Apple), the back button as
+Escape and whether a held modifier stops a key from typing are Almide UI's
+(`almide_ui/src/keys.almd`). Codes on the wire:
 
 ```
 1 Enter  2 Tab  3 Backspace  4 Delete  5 Escape
 10 Left  11 Right  12 Up  13 Down  14 Home  15 End  16 PageUp  17 PageDown
-20 A (with shortcut: select all)  21 C  22 V  23 X  24 Z  25 Y  26 S  27 F  28 O  29 N  30 W
-40..51 F1..F12   60 Space   61 Menu (the context-menu key)
+40..51 F1..F12   60 Space   61 Menu (the context-menu key)   62 Back (the system back button or gesture)
+1000 + c   a key that types the one character c (Unicode scalar), as the
+           keyboard layout gives it with the modifiers held (Shift+a is 1065)
 ```
-Letters are reported as keys only together with ctrl/meta, so shortcuts work
-on every layout.
+
+A key's text follows it as event 7 (commit), unless the key event answered
+1: then the host drops it — the web host calls `preventDefault()` on the
+`keydown`, a native host does not send the text. Control characters are
+never sent as text. A host that cannot wait for the answer (the web page
+forwarding to a user GUI program's Worker, §5) assumes 0 for Space and for
+characters without ctrl or meta, and 1 for every other key.
+
+Paste is not a key: Almide UI calls `clipboard_paste()` (§4.5) for the
+paste shortcut, and a browser delivers its own paste event as event 7 with
+`a = 3`.
+
+Codes views and apps see (`on_key`) are the same, with these from Almide
+UI: `62` becomes `5` (Escape), and a letter typed with the shortcut modifier
+becomes `20 A (select all), 21 C, 22 V, 23 X, 24 Z, 25 Y, 26 S, 27 F, 28 O,
+29 N, 30 W`. Hosts never send 20–30.
 
 ## 3. Contexts
 
@@ -181,8 +197,11 @@ Flags `1 focusable, 2 focused, 4 selected, 8 checked, 16 disabled, 32 opens a po
 Actions (event 12) `1 click, 2 focus, 3 increment, 4 decrement, 5 scroll into view`.
 
 ### 4.5 `clipboard`
-`clipboard_write(ptr, len)`. Paste arrives as event 7 with `a = 3` (the host
-reads the clipboard in response to the paste gesture).
+`clipboard_write(ptr, len)`. `clipboard_paste() -> Int`: after the current
+event returns, the host reads the clipboard and delivers its text as event 7
+with `a = 3` (nothing when it holds no text); it returns 1. A host that
+cannot read the clipboard on demand (a web page) returns 0 and delivers the
+browser's own paste event the same way.
 
 ### 4.6 `storage` — per-app key/value
 `storage_len(key_ptr, key_len) -> Int` (`-1` absent), `storage_read(key_ptr,
@@ -230,6 +249,12 @@ tells it from a console program. It is a second context running this same ABI.
 
 ## 6. Versioning
 
-`sys.abi_version()` returns `1`. Additive changes keep the number; any change
+`sys.abi_version()` returns `2`. Additive changes keep the number; any change
 to an existing signature or enum value bumps it, and Almide UI refuses to start
 on a mismatch with a visible message.
+
+Changes from version 1:
+- Keys (§2.2): hosts send every key as it is, characters as `1000 + c` and
+  the back button as `62`; they no longer send 20–30, turn Back into Escape
+  or read the clipboard for the paste shortcut. A handled key types
+  nothing. `clipboard_paste()` (§4.5) is new.

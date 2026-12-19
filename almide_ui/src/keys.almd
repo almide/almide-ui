@@ -1,0 +1,39 @@
+// What a key means. Hosts report each key as it is (docs/abi.md §2.2): a
+// named key's code, 62 for the system back button, or 1000 + the character
+// the key types. The meaning — shortcuts, Back as Escape, whether a held
+// modifier stops a key from typing — is decided here, the same on every host.
+
+// The system back button or gesture (Android).
+let BACK = 62
+// Codes from here up are 1000 + the character a key types.
+let CHAR = 1000
+
+// The code views and apps see: Back is Escape, and a letter typed with the
+// shortcut modifier is its shortcut code (20 A, 21 C, 22 V, 23 X, 24 Z,
+// 25 Y, 26 S, 27 F, 28 O, 29 N, 30 W). Any other code is as the host sent it.
+pub fn app_code(code: Int, shortcut: Bool) -> Int =
+  if code == BACK then 5
+  else if code >= CHAR and shortcut then letter_shortcut(lower(code - CHAR), code)
+  else code
+
+fn lower(c: Int) -> Int = if c >= 65 and c <= 90 then c + 32 else c
+
+fn letter_shortcut(c: Int, code: Int) -> Int =
+  if c == 97 then 20 else if c == 99 then 21 else if c == 118 then 22
+  else if c == 120 then 23 else if c == 122 then 24 else if c == 121 then 25
+  else if c == 115 then 26 else if c == 102 then 27 else if c == 111 then 28
+  else if c == 110 then 29 else if c == 119 then 30 else code
+
+// The paste shortcut's code (with the shortcut modifier).
+pub fn is_paste(code: Int) -> Bool = code == 22
+
+// A key that would type text (Space, a character) types nothing while ctrl
+// or meta is held. Answering "handled" is how the guest tells a native host
+// not to send the text. A browser keeps the shortcuts nothing handled (and
+// types nothing for them itself), so on the web the key stays unhandled.
+pub fn types_nothing(code: Int, mods: Int, web: Bool) -> Bool =
+  not web and (code == 60 or code >= CHAR) and int.band(mods, 10) != 0
+
+// Keys that show the keyboard is in use (the focus ring): named keys, not
+// typing.
+pub fn is_navigation(code: Int) -> Bool = code < CHAR

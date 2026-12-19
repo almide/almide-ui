@@ -1,0 +1,29 @@
+// almide_ui.keys: what the codes hosts send mean (docs/abi.md §2.2).
+
+import self.keys
+
+test "letters with the shortcut modifier are shortcuts" {
+  assert_eq(keys.app_code(1000 + 97, true), 20)
+  assert_eq(keys.app_code(1000 + 86, true), 22)
+  assert_eq(keys.app_code(1000 + 119, true), 30)
+  assert_eq(keys.app_code(1000 + 113, true), 1113)
+}
+
+test "letters without it stay characters" {
+  assert_eq(keys.app_code(1000 + 97, false), 1097)
+}
+
+test "Back is Escape; named keys pass through" {
+  assert_eq(keys.app_code(62, false), 5)
+  assert_eq(keys.app_code(1, true), 1)
+  assert_eq(keys.app_code(22, true), 22)
+}
+
+test "a held ctrl or meta types nothing, except on the web" {
+  assert_eq(keys.types_nothing(1097, 2, false), true)
+  assert_eq(keys.types_nothing(1097, 8, false), true)
+  assert_eq(keys.types_nothing(60, 2, false), true)
+  assert_eq(keys.types_nothing(1097, 1, false), false)
+  assert_eq(keys.types_nothing(1097, 2, true), false)
+  assert_eq(keys.types_nothing(11, 2, false), false)
+}

@@ -412,6 +412,11 @@
     "Int"
    ],
    "ret": "Unit"
+  },
+  {
+   "name": "clipboard_paste",
+   "params": [],
+   "ret": "Int"
   }
  ],
  "storage": [

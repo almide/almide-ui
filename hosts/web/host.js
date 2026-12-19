@@ -238,7 +238,7 @@ export class Host {
     };
 
     const sys = {
-      abi_version: () => 1n,
+      abi_version: () => 2n,
       run: () => {},
       request_frame: () => { self.frameRequested = true; self.schedule(); },
       request_frame_after: (ms) => {
@@ -284,6 +284,9 @@ export class Host {
 
     const clipboard = {
       clipboard_write: (p, n) => self.ui.clipboard(self.str(p, n)),
+      // a page cannot read the clipboard on demand: the paste comes from the
+      // browser's own paste event, which follows an unhandled paste key
+      clipboard_paste: () => 0n,
     };
 
     // localStorage in a page; an in-memory sandbox in a Worker (user GUI

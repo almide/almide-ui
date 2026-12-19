@@ -9,7 +9,7 @@
 use std::cell::RefCell;
 use std::time::Instant;
 
-pub const ABI_VERSION: i64 = 1;
+pub const ABI_VERSION: i64 = 2;
 
 pub struct SysState {
     pub start: Instant,
