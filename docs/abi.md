@@ -246,8 +246,25 @@ event data buffer.
   path it was saved to (empty on the web).
 
 ### 4.8 `runner` — the playground's compiler service (app-specific)
-Defined in `apps/playground/docs/runner.md`; the web host implements it with
-the compiler wasm in a Worker, the native host with the compiler crate.
+The web host implements it with the compiler wasm in a Worker
+(`hosts/web/runner.js`), the native host with the compiler crate
+(`apps/playground/native/runner.rs`). Requests answer as event 10; hosts
+send codes, and the playground words them and picks the limits:
+
+* `runner_run(files, entry, timeout_ms, hang_ms)`: compiling, and again
+  running, is stopped after `timeout_ms` (0: no limit; a native host cannot
+  stop a compile). A GUI program that has not answered for `hang_ms` is
+  reported once (status 104; a native host's GUI programs run each event on
+  a fuel budget and cannot stop answering). The playground stops a run
+  before it starts another, so hosts hold one at a time.
+* Statuses: `100` a stdout line, `101` a stderr line, `102` compiled (ms),
+  `103` the GUI program's window started, `104` the GUI program has not
+  answered for the body's number of seconds, `200` done
+  (`{exitCode, compileMs, runMs}`; check: the diagnostics; rust / ast: the
+  text), `500` failed: `{phase, error}`, `phase` one of `compile`, `parse`,
+  `runtime` (error: the trap), `fuel` (one event ran past its budget),
+  `timeout`, `stopped`, `worker` (the compiler worker crashed; error: the
+  browser's message, maybe empty).
 
 ## 5. User GUI programs inside the playground
 
@@ -285,3 +302,4 @@ Changes from version 1:
   and `a11y_announce` gives the live regions' text.
 - `file_open` takes the app's `accept` list, and its result body carries the
   file name before the contents on every host (§4.7).
+- `runner_run` takes the limits; hang reports and failures are codes (§4.8).

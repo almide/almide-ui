@@ -6,9 +6,11 @@ import { DomUi, EV, appleOS, typesText } from "./dom.js";
 
 export class GuiSession {
   // wasm: Uint8Array; assets: { name: Uint8Array } (fonts); callbacks:
+  // hangMs: silence after which onHang is called (0: never); callbacks:
   // onStdout(line, isErr), onExit(code), onError(message), onHang(seconds).
-  constructor({ wasm, assets, onStdout, onExit, onError, onHang }) {
+  constructor({ wasm, assets, hangMs = 0, onStdout, onExit, onError, onHang }) {
     this.cb = { onStdout, onExit, onError, onHang };
+    this.hangMs = hangMs;
     this.ended = false;
     const c = (this.canvas = document.createElement("canvas"));
     Object.assign(c.style, { position: "fixed", left: "0px", top: "0px", width: "1px", height: "1px", display: "none", zIndex: "10", outline: "none" });
@@ -66,11 +68,11 @@ export class GuiSession {
     else if (m.t === "error") this.fail(m.message);
   }
 
-  // A program stuck in a loop stops answering pings; say so (Stop still works).
+  // A program stuck in a loop stops answering pings; report it (Stop still works).
   tick() {
     if (!this.started || this.ended) return;
-    const silent = (performance.now() - this.lastPong) / 1000;
-    if (silent > 5 && !this.hangReported) { this.hangReported = true; this.cb.onHang?.(Math.round(silent)); }
+    const silent = performance.now() - this.lastPong;
+    if (this.hangMs > 0 && silent > this.hangMs && !this.hangReported) { this.hangReported = true; this.cb.onHang?.(Math.round(silent / 1000)); }
     this.post({ t: "ping", n: ++this.pingN });
   }
 

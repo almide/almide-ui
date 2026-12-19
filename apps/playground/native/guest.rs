@@ -179,7 +179,8 @@ pub struct Session {
     pub started_at: f64,
 }
 
-pub enum End { Exit(i64), Error(String) }
+/// How a GUI program ended. `OutOfFuel`: one event ran past its budget.
+pub enum End { Exit(i64), Error(String), OutOfFuel }
 
 thread_local! {
     pub static SESSION: RefCell<Option<Session>> = const { RefCell::new(None) };
@@ -231,8 +232,7 @@ impl Session {
             Ok(v) => Ok(v),
             Err(e) => match e.i32_exit_status() {
                 Some(code) => Err(End::Exit(code as i64)),
-                None if matches!(e.as_trap_code(), Some(wasmi::TrapCode::OutOfFuel)) =>
-                    Err(End::Error("the program ran too long handling one event (an endless loop?) and was stopped".into())),
+                None if matches!(e.as_trap_code(), Some(wasmi::TrapCode::OutOfFuel)) => Err(End::OutOfFuel),
                 None => Err(End::Error(e.to_string())),
             },
         }
