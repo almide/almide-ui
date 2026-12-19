@@ -1,0 +1,20 @@
+// The body of a file_open result (docs/abi.md §4.7): the file name's length
+// as a little-endian u32, the name (UTF-8), then the file's bytes.
+
+fn name_len(body: Bytes) -> Int = {
+  var n = 0
+  for i in 0..<4 { n = n + (bytes.get(body, i) ?? 0) * int.bshl(1, 8 * i) }
+  if bytes.len(body) < 4 or 4 + n > bytes.len(body) then -1 else n
+}
+
+// The picked file's name ("" when the body has none).
+pub fn name(body: Bytes) -> String = {
+  let n = name_len(body)
+  if n <= 0 then "" else bytes.to_string_lossy(bytes.slice(body, 4, 4 + n))
+}
+
+// The picked file's bytes.
+pub fn contents(body: Bytes) -> Bytes = {
+  let n = name_len(body)
+  if n < 0 then body else bytes.slice(body, 4 + n, bytes.len(body))
+}

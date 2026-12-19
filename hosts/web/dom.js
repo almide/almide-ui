@@ -282,16 +282,16 @@ export class DomUi {
     queueMicrotask(() => this.t.deliver(id, 200, new Uint8Array(0)));
   }
 
-  fileOpen(id, kind) {
+  // The picked file as docs/abi.md §4.7's body; `accept` comes from the app.
+  fileOpen(id, kind, accept) {
     const input = document.createElement("input");
     input.type = "file";
-    if (kind === 0) input.accept = ".almd,.txt,.csv,.json,.md,text/*";
+    if (accept) input.accept = accept;
     input.addEventListener("change", async () => {
       const f = input.files?.[0];
       if (!f) return this.t.deliver(id, 499, new Uint8Array(0));
       const data = new Uint8Array(await f.arrayBuffer());
       const name = enc.encode(f.name);
-      // body = u32 name length, name, contents
       const out = new Uint8Array(4 + name.length + data.length);
       new DataView(out.buffer).setUint32(0, name.length, true);
       out.set(name, 4);

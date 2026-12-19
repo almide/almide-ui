@@ -33,16 +33,17 @@ var bundled = "asset: missing"
 var shown = "none"
 var file_req = -1
 var file_status = "no file"
+var file_open = false
 var req = -1
 var answer = "no answer"
 
 fn result(id: Int, status: Int, body: Bytes) -> Unit =
   if id == req and not http.is_chunk(status) then answer = "answer " + int.to_string(status)
-  else if id == file_req then file_status = "file " + int.to_string(status) + " " + bytes.to_string_lossy(body)
+  else if id == file_req then file_status = "file " + int.to_string(status) + " " + bytes.to_string_lossy(if status == 200 and file_open then almide_ui.opened_file_contents(body) else body)
   else ()
 
-fn export() -> Unit = { file_req = almide_ui.save_file("services.txt", bytes.from_string("exported by almide_ui")) }
-fn open_file() -> Unit = { file_req = almide_ui.open_text_file() }
+fn export() -> Unit = { file_open = false; file_req = almide_ui.save_file("services.txt", bytes.from_string("exported by almide_ui")) }
+fn open_file() -> Unit = { file_open = true; file_req = almide_ui.open_text_file() }
 fn copy() -> Unit = almide_ui.copy_text("copied by Almide UI")
 let keep_export = export
 let keep_open_file = open_file

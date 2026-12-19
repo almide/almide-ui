@@ -324,7 +324,7 @@ export class Host {
     };
 
     const file = {
-      file_open: (kind) => { const id = self.nextRequest++; self.ui.fileOpen(id, Number(kind)); return BigInt(id); },
+      file_open: (kind, ap, an) => { const id = self.nextRequest++; self.ui.fileOpen(id, Number(kind), self.str(ap, an)); return BigInt(id); },
       file_save: (np, nn, p, n) => { const id = self.nextRequest++; self.ui.fileSave(id, self.str(np, nn), self.bytes(p, n)); return BigInt(id); },
     };
 

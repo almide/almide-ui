@@ -385,16 +385,42 @@ the shared Downloads folder on Android. Returns a request id; `on_result` gets i
 status 200 when it was saved (the body is the path), 499 when the user
 cancelled, 0 when it failed (the body is why).
 
+### `open_file`
+
+```almide
+pub fn open_file(accept: String) -> Int
+```
+
+Ask the user for a file: the system picker (the document picker on iOS).
+`accept` lists the file types to offer, as HTML's accept attribute does
+(".csv,.json,text/*"; "" for any file). Returns a request id; `on_result`
+gets it with status 200 and a body that `opened_file_name` and
+`opened_file_contents` read, 499 when the user cancelled, 0 when it
+failed (the body is why).
+
 ### `open_text_file`
 
 ```almide
 pub fn open_text_file() -> Int
 ```
 
-Ask the user for a text file: the system picker (the document picker on
-iOS; Android has none yet and answers 0). Returns a request id;
-`on_result` gets it with status 200 and the contents, 499 when the user
-cancelled, 0 when it failed.
+`open_file` for text files.
+
+### `opened_file_name`
+
+```almide
+pub fn opened_file_name(body: Bytes) -> String
+```
+
+The name of the file an `open_file` result carries.
+
+### `opened_file_contents`
+
+```almide
+pub fn opened_file_contents(body: Bytes) -> Bytes
+```
+
+The contents of the file an `open_file` result carries.
 
 ### `copy_text`
 

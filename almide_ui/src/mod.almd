@@ -18,6 +18,7 @@ import self.host.file as file
 import self.host.a11y as a11y
 import self.keys as keys
 import self.a11y_meaning as meaning
+import self.file_body as file_body
 
 // An app: its view (called whenever the UI is redrawn) and handlers for
 // what views do not handle themselves. Build it with `app(view)` and the
@@ -541,11 +542,26 @@ pub fn save_file(name: String, data: Bytes) -> Int = {
   id
 }
 
-// Ask the user for a text file: the system picker (the document picker on
-// iOS; Android has none yet and answers 0). Returns a request id;
-// `on_result` gets it with status 200 and the contents, 499 when the user
-// cancelled, 0 when it failed.
-pub fn open_text_file() -> Int = file.file_open(0)
+// Ask the user for a file: the system picker (the document picker on iOS).
+// `accept` lists the file types to offer, as HTML's accept attribute does
+// (".csv,.json,text/*"; "" for any file). Returns a request id; `on_result`
+// gets it with status 200 and a body that `opened_file_name` and
+// `opened_file_contents` read, 499 when the user cancelled, 0 when it
+// failed (the body is why).
+pub fn open_file(accept: String) -> Int = {
+  let a = bytes.from_string(accept)
+  // bound, not returned directly (almide/almide#3420)
+  let id = file.file_open(0, ffi.region(a))
+  id
+}
+
+// `open_file` for text files.
+pub fn open_text_file() -> Int = open_file("text/*,.txt,.md,.csv,.json")
+
+// The name of the file an `open_file` result carries.
+pub fn opened_file_name(body: Bytes) -> String = file_body.name(body)
+// The contents of the file an `open_file` result carries.
+pub fn opened_file_contents(body: Bytes) -> Bytes = file_body.contents(body)
 
 // Put `s` on the system clipboard.
 pub fn copy_text(s: String) -> Unit = {

@@ -159,7 +159,7 @@ pub fn net_http_begin(_c: &mut Caller<'_, Guest>, _a: i64, _b: i64, _d: i64, _e:
 pub fn net_http_header(_c: &mut Caller<'_, Guest>, _id: i64, _a: i64, _b: i64, _d: i64, _e: i64) {}
 pub fn net_http_send(_c: &mut Caller<'_, Guest>, _id: i64, _a: i64, _b: i64) {}
 pub fn net_http_cancel(_c: &mut Caller<'_, Guest>, _id: i64) {}
-pub fn file_file_open(_c: &mut Caller<'_, Guest>, _k: i64) -> i64 { 0 }
+pub fn file_file_open(_c: &mut Caller<'_, Guest>, _k: i64, _ap: i64, _al: i64) -> i64 { 0 }
 pub fn file_file_save(_c: &mut Caller<'_, Guest>, _a: i64, _b: i64, _d: i64, _e: i64) -> i64 { 0 }
 
 // ── The session ──

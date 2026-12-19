@@ -646,6 +646,8 @@
   {
    "name": "file_open",
    "params": [
+    "Int",
+    "Int",
     "Int"
    ],
    "ret": "Int"

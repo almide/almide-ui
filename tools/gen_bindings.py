@@ -115,7 +115,7 @@ NAMESPACES = {
         ("runner_gui_ime", [("i", I)], F),
     ]),
     "file": ("almide_ui/src/host/file.almd", "crate::file", [
-        ("file_open", [("kind", I)], I),
+        ("file_open", [("kind", I), ("accept_ptr", I), ("accept_len", I)], I),
         ("file_save", [("name_ptr", I), ("name_len", I), ("ptr", I), ("len", I)], I),
     ]),
 }

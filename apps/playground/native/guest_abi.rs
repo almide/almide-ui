@@ -76,7 +76,7 @@ pub fn link(linker: &mut Linker<Guest>) -> Result<(), wasmi::Error> {
     linker.func_wrap("net", "http_header", |mut c: Caller<'_, Guest>, id: i64, name_ptr: i32, name_len: i32, value_ptr: i32, value_len: i32| { let name_ptr = name_ptr as u32 as i64; let name_len = name_len as u32 as i64; let value_ptr = value_ptr as u32 as i64; let value_len = value_len as u32 as i64; crate::guest::net_http_header(&mut c, id, name_ptr, name_len, value_ptr, value_len) })?;
     linker.func_wrap("net", "http_send", |mut c: Caller<'_, Guest>, id: i64, body_ptr: i32, body_len: i32| { let body_ptr = body_ptr as u32 as i64; let body_len = body_len as u32 as i64; crate::guest::net_http_send(&mut c, id, body_ptr, body_len) })?;
     linker.func_wrap("net", "http_cancel", |mut c: Caller<'_, Guest>, id: i64| { crate::guest::net_http_cancel(&mut c, id) })?;
-    linker.func_wrap("file", "file_open", |mut c: Caller<'_, Guest>, kind: i64| -> i64 { crate::guest::file_file_open(&mut c, kind) })?;
+    linker.func_wrap("file", "file_open", |mut c: Caller<'_, Guest>, kind: i64, accept_ptr: i32, accept_len: i32| -> i64 { let accept_ptr = accept_ptr as u32 as i64; let accept_len = accept_len as u32 as i64; crate::guest::file_file_open(&mut c, kind, accept_ptr, accept_len) })?;
     linker.func_wrap("file", "file_save", |mut c: Caller<'_, Guest>, name_ptr: i32, name_len: i32, ptr: i32, len: i32| -> i64 { let name_ptr = name_ptr as u32 as i64; let name_len = name_len as u32 as i64; let ptr = ptr as u32 as i64; let len = len as u32 as i64; crate::guest::file_file_save(&mut c, name_ptr, name_len, ptr, len) })?;
     Ok(())
 }
