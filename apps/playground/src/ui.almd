@@ -12,6 +12,7 @@ import self.visual as visual
 import self.html as html
 import self.ai as ai
 import self.icons as icons
+import self.stars as stars
 
 // ── Theme ── the Almide v2 palettes: dark from almide/playground's CSS
 // variables, light from almide/docs' light theme (Shell 05 on white).
@@ -176,6 +177,7 @@ fn header(narrow: Bool) -> v.View = {
     list.push(items, examples_button())
   } else ()
   if not narrow then list.push(items, v.spacer()) else ()
+  if not st.embed and not narrow then list.push(items, star_button()) else ()
   if not st.embed then list.push(items, more_button()) else ()
   if not st.embed and not narrow then list.push(items, ai_button()) else ()
   list.push(items, theme_button())
@@ -187,6 +189,20 @@ fn header(narrow: Bool) -> v.View = {
 fn examples_button() -> v.View =
   ghost([label("Examples", 13.0, pal.header_text), icon("chevron", 14.0, pal.header_sub)], st.examples_open, "Examples", () => st.toggle_examples())
     |> v.key("examples-button")
+
+// GitHub's mark, "Star" and almide/almide's star count (once it has
+// arrived), opening the repository: almide/playground's Star button.
+fn star_button() -> v.View = {
+  let n = stars.text()
+  var parts: List[v.View] = [icon("github", 16.0, pal.header_text), label("Star", 13.0, pal.header_text)]
+  if n != "" then {
+    list.push(parts, v.empty() |> v.w(1.0) |> v.h(16.0) |> v.bg(c(pal.border)))
+    list.push(parts, label(n, 13.0, pal.header_text))
+  } else ()
+  // outlined, like almide/playground's (the other header buttons are not)
+  ghost(parts, false, "Star almide/almide on GitHub" + (if n != "" then " (" + n + " stars)" else ""), () => almide_ui.open_url(stars.repo_url()))
+    |> v.border(1.0, c(pal.border)) |> v.key("star-button")
+}
 
 fn more_button() -> v.View =
   ghost([icon("more", 18.0, pal.header_text)], st.more_open, "More", () => st.toggle_more())
@@ -665,7 +681,15 @@ fn examples_menu(narrow: Bool) -> v.View = {
     list.push(rows, label(cat.title, 11.0, pal.faint) |> v.bold() |> v.pad(10.0, 12.0, 4.0, 12.0))
     for e in cat.examples {
       let id = e.id
-      list.push(rows, label(e.title, 13.0, pal.text) |> v.px(if narrow then 16.0 else 12.0) |> v.py(if narrow then 12.0 else 6.0) |> v.rounded(4.0)
+      // the row under the pointer is lit, and more while pressed (the
+      // accent tints almide_ui's own buttons use)
+      let key = "example-" + id
+      let bg = if almide_ui.is_pressed(key) then snaidhm.with_alpha(c(pal.accent), 0.22)
+        else if almide_ui.is_hovered(key) then snaidhm.with_alpha(c(pal.accent), 0.12)
+        else snaidhm.rgba(0.0, 0.0, 0.0, 0.0)
+      list.push(rows, v.row([label(e.title, 13.0, pal.text) |> v.a11y_hidden()])
+        |> v.px(if narrow then 12.0 else 8.0) |> v.py(if narrow then 12.0 else 6.0) |> v.rounded(4.0)
+        |> v.bg(bg) |> v.mx(4.0) |> v.key(key)
         |> v.on_click(() => { let _ = st.load_example(id)!; () }) |> v.role(11) |> v.label(e.title))
     }
   }

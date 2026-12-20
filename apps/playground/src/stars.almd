@@ -1,0 +1,46 @@
+// The star count of almide/almide in the header, as almide/playground shows
+// it: the site's /stars.json ({"stars": N}), fetched once at boot. The
+// button shows without a count until it arrives, and when it never does.
+
+import almide_ui.http as http
+import json
+
+var req = -1
+var count = -1
+
+pub fn repo_url() -> String = "https://github.com/almide/almide"
+
+pub fn fetch() -> Unit = { req = http.get("https://almide.github.io/stars.json") }
+
+// Main forwards every result here; true when it was ours. The web host
+// streams the body in pieces (http.is_chunk) and then sends the status with
+// an empty body; a native host sends it whole.
+var got = ""
+
+pub fn on_result(id: Int, code: Int, body: Bytes) -> Bool =
+  if id != req then false
+  else if http.is_chunk(code) then { got = got + bytes.to_string_lossy(body); true }
+  else {
+    req = -1
+    if code == 200 then count = parse(got + bytes.to_string_lossy(body)) else ()
+    got = ""
+    true
+  }
+
+fn parse(s: String) -> Int = match json.parse(s) {
+  ok(v) => match value.get(v, "stars") {
+    some(n) => match value.as_int(n) { ok(i) => i, err(_) => -1 },
+    none => -1,
+  },
+  err(_) => -1,
+}
+
+// "41", "1.2k" (one decimal, a whole thousand without it); "" until known.
+pub fn text() -> String =
+  if count < 0 then ""
+  else if count < 1000 then int.to_string(count)
+  else {
+    let tenths = (count + 50) / 100
+    if tenths % 10 == 0 then int.to_string(tenths / 10) + "k"
+    else int.to_string(tenths / 10) + "." + int.to_string(tenths % 10) + "k"
+  }

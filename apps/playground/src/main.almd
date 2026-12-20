@@ -6,6 +6,7 @@ import snaidhm
 import self.state as st
 import self.ui as ui
 import self.ai as ai
+import self.stars as stars
 
 fn on_key(phase: Int, code: Int, mods: Int) -> Bool =
   if phase == 1 then false
@@ -25,6 +26,7 @@ effect fn main() -> Unit = {
   st.boot()!
   st.load_logos()!
   ai.ensure_loaded()!
+  stars.fetch()
   almide_ui.run(almide_ui.app(ui.root)
     |> almide_ui.background(snaidhm.hex(0x0B1420))
     |> almide_ui.page_texts([
@@ -34,5 +36,6 @@ effect fn main() -> Unit = {
     ])
     |> almide_ui.on_key((phase, code, mods) => on_key(phase, code, mods))
     |> almide_ui.on_frame((t) => { let more = st.tick(t)!; ai.tick()!; more })
-    |> almide_ui.on_result((id, code, body) => if ai.on_result(id, code, body) then () else st.on_result(id, code, body)))
+    |> almide_ui.on_result((id, code, body) =>
+      if ai.on_result(id, code, body) then () else if stars.on_result(id, code, body) then () else st.on_result(id, code, body)))
 }
