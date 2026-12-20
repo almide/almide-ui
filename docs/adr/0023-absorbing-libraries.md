@@ -3,8 +3,8 @@
 ## Context
 Flutter, React Native, iOS and Android apps lean on thousands of
 third-party libraries: colours, dates, Markdown, charts, maps, crypto and
-more. ceangal has a few dozen standard controls and its own text stack. The
-plan is to take that work over as ceangal's own Almide code, library by
+more. Almide UI has a few dozen standard controls and its own text stack. The
+plan is to take that work over as Almide UI's own Almide code, library by
 library, until nothing an app needs is missing. This ADR fixes how.
 
 The text work already showed the method. Bidi (python-bidi), line breaking
@@ -30,7 +30,7 @@ recorded case matched.
      header and this ADR's log).
 - **Licences.**
   - Clean-room reimplementation from behaviour means the original's
-    copyright doesn't extend to ceangal's code.
+    copyright doesn't extend to Almide UI's code.
   - Recorded input / output pairs are facts, not creative works.
   - Even so, the oracle and its licence are named in the module header.
   - GPL / LGPL libraries go strictly through this route: whoever writes
@@ -40,7 +40,7 @@ recorded case matched.
     one before they are taken on.
   - Store and platform SDKs (payments, push, maps, camera) are not
     absorbed. They are platform services, reached through
-    `ceangal_platform` as the clipboard and file pickers are (ADR 0004),
+    `almide_ui_platform` as the clipboard and file pickers are (ADR 0004),
     under the SDKs' terms.
 - **Order**: what the most apps need first (colours, dates and times,
   Markdown, charts, formatting numbers, regular expressions…).
@@ -51,7 +51,7 @@ recorded case matched.
 ## Log
 | Library | Oracle | Module | Cases |
 |---|---|---|---|
-| tinycolor2 (MIT): parsing, writing, lighten / darken / saturate / spin / mix, WCAG luminance and contrast | tinycolor2 1.6.0 | `ceangal.color` | 4808, all matching on wasm and natively |
+| tinycolor2 (MIT): parsing, writing, lighten / darken / saturate / spin / mix, WCAG luminance and contrast | tinycolor2 1.6.0 | `almide_ui.color` | 4808, all matching on wasm and natively |
 
 Not taken from tinycolor2 yet:
 - the 148 CSS colour names;
@@ -60,7 +60,7 @@ Not taken from tinycolor2 yet:
 - `mostReadable`.
 
 ## Consequences
-- `ceangal.color` exists: `parse`, `to_hex` / `to_hex8` / `to_rgb_string` /
+- `almide_ui.color` exists: `parse`, `to_hex` / `to_hex8` / `to_rgb_string` /
   `to_hsl_string`, `lighten`, `darken`, `saturate`, `desaturate`, `spin`,
   `mix`, `luminance`, `contrast`, `readable`, and `to_color` / `from_color`
   for drawing.
@@ -68,7 +68,7 @@ Not taken from tinycolor2 yet:
   the test fail, so the check is real.
 - Writing the module ran into two Almide bugs, both filed for this:
   - almide/almide#3472: snaidhm's `type Rgba` alias resolved to a same-named
-    type in ceangal. The type is called `Swatch`, not `Rgba`.
+    type in Almide UI. The type is called `Swatch`, not `Rgba`.
   - almide/almide#3473: natively, a record literal was emitted as another
     package's struct with the same fields (`snaidhm.Color`). That broke
     every native build on CI (run 37602916836). Its fields are `red`,

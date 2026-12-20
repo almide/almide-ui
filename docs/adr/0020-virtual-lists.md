@@ -13,7 +13,7 @@ thousands of rows did all three for every row, on screen or not.
 - **Rows have one height (`row_h`).** That keeps the visible range
   arithmetic: no measuring, and no jumps while scrolling. Lists with rows
   of different heights stay ordinary columns.
-- **`ceangal.scroll_offset(key)`** exposes the offset the runtime keeps
+- **`almide_ui.scroll_offset(key)`** exposes the offset the runtime keeps
   for a `scroll_y` view. The list's height comes from `rect_of(key)` of the
   last frame, or 800 px before the first.
 - **Accessibility**: the list is a list (role 6) labelled "N items". Only
@@ -30,7 +30,7 @@ thousands of rows did all three for every row, on screen or not.
   - Each row that isn't focusable on its own takes focus as `key#i`, with a
     focus ring.
   - Up / Down, Home / End and Page Up / Down move the focus through all
-    `count` rows. `ceangal.scroll_to(key, off)` brings the target row into
+    `count` rows. `almide_ui.scroll_to(key, off)` brings the target row into
     view, and it is built and focused on the next frame.
   - Enter or Space clicks the row.
 

@@ -18,7 +18,7 @@ Hindi, Bengali and Tamil together are read by over a billion people.
   Glyphs are skipped by lookup flag, and ZWJ / ZWNJ are skipped the way
   HarfBuzz skips them. A shaper picks lookups by script and feature into
   stages; each lookup carries the mask of the features that use it.
-- **An Indic shaper in ceangal** (`ceangal/src/indic.almd`), following
+- **An Indic shaper in Almide UI** (`almide_ui/src/indic.almd`), following
   the OpenType Indic spec as HarfBuzz implements it:
   - split matras are decomposed;
   - the text is cut into syllables, and a broken one gets a dotted circle;
@@ -40,7 +40,7 @@ Hindi, Bengali and Tamil together are read by over a billion people.
   `tools/gen_shaping_cases.py` (uharfbuzz) records HarfBuzz's glyph ids,
   clusters, advances and offsets for 203 words: conjunct stacks, reph
   with matras, ZWJ / ZWNJ, nukta letters, split vowels, broken clusters.
-  `indic_test.almd` requires identical output, and CI runs it. ceangal
+  `indic_test.almd` requires identical output, and CI runs it. Almide UI
   ships no HarfBuzz.
 - **Glyphs carry clusters.** `text.Glyph` gains `y` (a mark's offset) and
   `cluster` (the first code point it draws). The editor maps the caret to

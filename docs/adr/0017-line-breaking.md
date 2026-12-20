@@ -7,7 +7,7 @@ whatever character overflowed. That could split an emoji sequence or a
 letter from its marks, and could start a row with "。" or "、".
 
 ## Decision
-- **`ceangal.linebreak.opportunities(cps)`** gives, for each character,
+- **`almide_ui.linebreak.opportunities(cps)`** gives, for each character,
   whether a line may break before it: no, allowed, or mandatory. It
   follows the Unicode Line Breaking Algorithm (UAX #14, Unicode 16.0),
   rules LB2–LB31:

@@ -3,7 +3,7 @@
 Date: 2026-10-04 · Status: accepted
 
 ## Context
-The same Almide app must run on Android and iOS with the native ceangal host
+The same Almide app must run on Android and iOS with the native Almide UI host
 (winit + wgpu). It must also be packaged in CI without the platforms' IDEs.
 The desktop host's crates are not all portable: arboard does not build for
 Android, rfd has no mobile backend, and keyring's Apple store needs a
@@ -11,10 +11,10 @@ different feature set on iOS. almide's `[native-deps]` cannot be
 target-specific.
 
 ## Decision
-- **Platform crate.** `ceangal/native/ceangal_platform/` is a small Cargo
+- **Platform crate.** `almide_ui/native/almide_ui_platform/` is a small Cargo
   crate. almide copies native subdirectories into the generated crate's
-  `src/`, so `ceangal/almide.toml` depends on it as
-  `{ path = "src/ceangal_platform" }`. It holds the target-specific crates
+  `src/`, so `almide_ui/almide.toml` depends on it as
+  `{ path = "src/almide_ui_platform" }`. It holds the target-specific crates
   and gives the host one API for clipboard, file dialogs, keychain and
   Android JNI helpers. Desktop gets arboard / rfd / keyring. Mobile gets an
   in-app clipboard, saves into `<data>/Downloads`, and keeps secrets in
@@ -29,7 +29,7 @@ target-specific.
     logcat.
   - Safe area: the app targets API 35+, which is always edge to edge, so the
     host reads `WindowInsets` (system bars, cutout, IME) through JNI on every
-    frame and sends them as event 11. ceangal lays the app out inside them.
+    frame and sends them as event 11. Almide UI lays the app out inside them.
   - The deep link is the intent's data URI.
   - Packaging is `tools/build_android.sh`: aapt2 (proto format) → base module
     → bundletool AAB, then a universal APK for emulators. Libraries are
@@ -39,14 +39,14 @@ target-specific.
   (ADR 0005 has the packaging). The surface uses `outer_size`, the safe area
   comes from `inner_position` / `inner_size`, and data lives under
   `$HOME/Library/Application Support`. UIKit reports the on-screen keyboard
-  only through notifications: `ceangal_platform` observes
+  only through notifications: `almide_ui_platform` observes
   `UIKeyboardWillChangeFrameNotification` (objc2 + block2) and the host adds
   the keyboard's height to the bottom inset. On both phones the keyboard can
   close without telling the app (Android's Back goes to the IME; iOS's
   dismiss key), so while it may be up the host re-reads the insets every
   250 ms, and every 30 ms for a second after they change. Secrets are generic
   passwords in the app's keychain (security-framework).
-- **The soft keyboard opens on a tap.** On phones and tablets ceangal asks for
+- **The soft keyboard opens on a tap.** On phones and tablets Almide UI asks for
   the on-screen keyboard only after a finger tapped a text field, not when
   the app focuses one by itself (the playground focuses its editor at start,
   and a keyboard covering half the screen on launch is wrong). A tap
@@ -75,7 +75,7 @@ target-specific.
 ## Consequences
 - **TalkBack through AccessKit's injecting adapter.** accesskit_winit's
   Android adapter needs GameActivity (a Java build), but the
-  `InjectingAdapter` underneath takes any View: `ceangal_platform` puts it
+  `InjectingAdapter` underneath takes any View: `almide_ui_platform` puts it
   on NativeActivity's content view, with the Java delegate from its
   embedded dex (2026-10-05, ADR 0008). iOS uses accesskit_winit's UIKit
   adapter. Both are checked in CI through the platform's own accessibility
@@ -83,11 +83,11 @@ target-specific.
 - Phones use the system clipboard; save goes to the share sheet (iOS) or
   the shared Downloads folder (Android). Open is the document picker on
   iOS. A NativeActivity cannot receive an activity result, so on Android a
-  small Java activity of the framework's (`ceangal/android/dev/ceangal/
+  small Java activity of the framework's (`almide_ui/android/dev/almide/ui/
   PickerActivity.java`, compiled into the app's dex by build_android.sh
   with javac and d8) opens ACTION_OPEN_DOCUMENT, reads the file and hands
-  it to the native code through a method ceangal_platform registers
+  it to the native code through a method almide_ui_platform registers
   (2026-10-06). The app now has code (`hasCode="true"`): that one class.
 - Tests drive the real app on an emulator through `adb shell input`. Taps go
   to the a11y tree's rects × scale, and the user program's tree is logged
-  with `debug.ceangal.gui_a11y`.
+  with `debug.almide_ui.gui_a11y`.

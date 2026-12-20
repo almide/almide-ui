@@ -37,8 +37,8 @@ bytes": the optimized module is outside what Almide verifies.
   multi-value, tail calls. These are what Almide's wasm uses.
   `--all-features` must not be used: it writes an import encoding that V8
   rejects ("unknown import kind 0x7f").
-- **`ceangal dev` skips the step** (`CEANGAL_WASM_OPT=0`) so reloads stay
-  quick. `ceangal build web`, `ceangal test web`, the Pages deploy and CI
+- **`almdui dev` skips the step** (`ALMIDE_UI_WASM_OPT=0`) so reloads stay
+  quick. `almdui build web`, `almdui test web`, the Pages deploy and CI
   all test and ship the optimized module.
 - **Budgets are measured on the optimized module** and lowered:
 
@@ -52,7 +52,7 @@ bytes": the optimized module is outside what Almide verifies.
 - Visitors download about 28% less wasm, and the budgets have about 7 KB
   of optimized headroom again.
 - The shipped bytes are not the ones Almide verified. They are checked by
-  running them: `ceangal test web`, the gallery's Chrome E2E, the
+  running them: `almdui test web`, the gallery's Chrome E2E, the
   playground's web E2E, `pages-e2e` against the deployed site, and the
   startup budget all use the optimized module. A wasm-opt bug would show
   up as a failing test, not as a silent difference.

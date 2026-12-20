@@ -3,7 +3,7 @@
 ## Context
 iOS (Dynamic Type), Android (font scale) and browsers (the default font
 size) let a user ask for larger text. iOS, Android and browsers also have
-settings for less motion and more contrast. ceangal drew every app at the
+settings for less motion and more contrast. Almide UI drew every app at the
 sizes and colors in its code, so none of these settings had any effect.
 
 ## Decision
@@ -23,7 +23,7 @@ sizes and colors in its code, so none of these settings had any effect.
       effects off, and a contrast theme.
     - Linux: GNOME's `text-scaling-factor`, `enable-animations` and
       `high-contrast`, through `gsettings`.
-- **`ceangal.font_scale()`** is clamped to 0.8–2.0. Above 2.0 most
+- **`almide_ui.font_scale()`** is clamped to 0.8–2.0. Above 2.0 most
   layouts made for phones stop working; iOS's largest accessibility sizes
   still get twice the size.
   - When it is not 1.0, every text view's size is multiplied before
@@ -33,17 +33,17 @@ sizes and colors in its code, so none of these settings had any effect.
   - Heights made for one line of text (fields, select triggers, virtual
     list rows) grow by as much as a line grows. At 1.0 nothing changes, so
     the pixel tests are untouched.
-- **`ceangal.reduce_motion()`**: scroll and editor momentum stop when the
+- **`almide_ui.reduce_motion()`**: scroll and editor momentum stop when the
   finger lifts. Apps can check it to skip their own animations.
-- **`ceangal.high_contrast()`**: `w.system()` applies `w.more_contrast`,
+- **`almide_ui.high_contrast()`**: `w.system()` applies `w.more_contrast`,
   which gives full-strength text, secondary text close to it, and darker
   (or lighter) borders.
-- **`ceangal test` gets a `prefer` step**, for example
+- **`almdui test` gets a `prefer` step**, for example
   `prefer 150 reduce-motion more-contrast`.
   - Natively it sends event 11.
   - On the web it uses CDP's emulated media features and the root font
     size, so the host's own reading is what gets tested.
-  - `CEANGAL_PREFS` sets the native value from outside.
+  - `ALMIDE_UI_PREFS` sets the native value from outside.
 
 ## Consequences
 - `apps/gallery/tests/prefs.test`, web and native, sets the preferences,

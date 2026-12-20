@@ -3,11 +3,11 @@
 ## Context
 Apps built every control from `v.text |> v.on_click |> v.role |> v.label`.
 Each app redid hover, focus, keyboard activation and screen-reader state,
-or more often left them out. `ceangal.toml` typos were also silently
+or more often left them out. `almide-ui.toml` typos were also silently
 ignored.
 
 ## Decision
-- **`ceangal.widgets`**: buttons (primary, secondary, danger, text,
+- **`almide_ui.widgets`**: buttons (primary, secondary, danger, text,
   disabled), checkbox, switch, radio group, segmented control, slider,
   progress bar, text field, title / heading / body / caption / link,
   card, divider, list row and dialog, all styled by a `Theme` record
@@ -21,7 +21,7 @@ ignored.
     move radio groups, segments and sliders. Each shows a focus ring and
     reacts to hover and press.
 - **The runtime gained what the controls need** (and custom controls can
-  use): `ceangal.is_hovered(key)` and `is_pressed(key)` (mouse hover;
+  use): `almide_ui.is_hovered(key)` and `is_pressed(key)` (mouse hover;
   press for both mouse and touch), `v.checked`, `v.selected` and
   `v.disabled` (ABI flags 4/8/16, sent to both hosts), and roles 15–20
   (switch, slider, dialog, radio button, radio group, progress bar), which
@@ -40,30 +40,30 @@ ignored.
   Chrome by pointer, keyboard and typing, checks each role and state in
   the accessibility tree, and runs in the `framework` CI job, which also
   builds it natively.
-- `ceangal new` starts from the controls and the system theme.
-- `ceangal.toml` is checked on every command (`cli/src/check.almd`). An
+- `almdui new` starts from the controls and the system theme.
+- `almide-ui.toml` is checked on every command (`cli/src/check.almd`). An
   unknown key is a warning that names the nearest known one. A wrong
   type or form (IDs by Android's rules, versions, colours, the build
   number range) or a missing path is an error before any build.
 
-- **`ceangal test`**: an app's `tests/*.test`, one step per line (tap,
+- **`almdui test`**: an app's `tests/*.test`, one step per line (tap,
   type, key, see, not, wait, shot), views found by accessible label. The
   same file runs on the web build in headless Chrome
   (`tests/e2e/app_test.mjs`) and on the native build headless (a runner in
-  `ceangal/native/host.rs`, `CEANGAL_TEST`, with the accessibility tree
+  `almide_ui/native/host.rs`, `ALMIDE_UI_TEST`, with the accessibility tree
   forced on). A text format rather than an Almide or JS API: the steps are
   what a user does, both runners can read it, and a failure prints the
-  line and every label on screen. `ceangal new` writes one; `app.yml` runs
+  line and every label on screen. `almdui new` writes one; `app.yml` runs
   them; this repository's CI runs the reference apps' on macOS (web and
   native), Linux and Windows (native).
 
 - **Screen readers on phones.** Android: AccessKit's injecting adapter on
   NativeActivity's content view (ADR 0004). Both mobile adapters only ask
-  for the tree once a reader connects. ceangal then marks the UI dirty and
+  for the tree once a reader connects. Almide UI then marks the UI dirty and
   renders, because a frame with nothing changed builds no tree. Plain text
   reaches AccessKit as a Label's value, which is where every platform
   adapter reads it (as a label it was read as empty).
-- The app's name is compiled into native builds (`CEANGAL_APP_NAME`). It
+- The app's name is compiled into native builds (`ALMIDE_UI_APP_NAME`). It
   is the window title and the name screen readers give the app.
 
 ## Consequences

@@ -28,7 +28,7 @@ Read at the start of every session; update at the end.
 
 ### 作業ログ (最新が上)
 
-- `ceangal.color` 追加後に CI のネイティブ系が全滅 (run 37602916836)。
+- `almide_ui.color` 追加後に CI のネイティブ系が全滅 (run 37602916836)。
   原因は Almide のネイティブコード生成のバグで、別パッケージの同じ
   フィールド構成の構造体名でレコードを出力していた。almide/almide#3473 を
   起票 (#3472 も起票)。Swatch のフィールド名を変えて回避し、ネイティブの
@@ -36,7 +36,7 @@ Read at the start of every session; update at the end.
 - 他エコシステムのライブラリを取り込む仕組みを ADR 0023 に設計 (元の
   ライブラリはオラクルとしてのみ使う clean-room 方式、ライセンスの扱い、
   SDK は取り込まず呼び出す)。第 1 号として tinycolor2 (MIT) 相当の
-  `ceangal.color` を実装: 色文字列の解析・書き出し、明暗・彩度・色相・混色、
+  `almide_ui.color` を実装: 色文字列の解析・書き出し、明暗・彩度・色相・混色、
   WCAG コントラスト。記録した 4808 件が wasm / ネイティブとも全一致
   (壊した期待値で失敗することも確認)。CI に追加。
 - `w.alert` (エラー・警告バナー、ロール 27 で即時読み上げ) を追加。gallery の
@@ -59,7 +59,7 @@ Read at the start of every session; update at the end.
   Linux: GNOME の gsettings)。macOS と Android はローカルでビルド確認、
   Windows / Linux は CI で確認。
 - 仮想リストのキーボード操作 (上下・Home/End・PageUp/Down で 1 万行全体を
-  移動、`ceangal.scroll_to` 追加、ADR 0020 追記)。テスト中に Web ホストの
+  移動、`almide_ui.scroll_to` 追加、ADR 0020 追記)。テスト中に Web ホストの
   バグを発見・修正: クリック対象でない所を押すとフォーカスが key sink から
   外れ、以降キーが届かなかった。ネイティブで almide/almide#3297 (修正済み・
   未リリース) に再遭遇し回避。gallery の予算を 184→185 KB (ADR に理由)。
@@ -116,7 +116,7 @@ Read at the start of every session; update at the end.
 - OS の表示設定に対応 (ADR 0021): 文字サイズ (iOS Dynamic Type /
   Android fontScale / ブラウザの既定フォントサイズ、0.8–2.0 倍)、視差効果を
   減らす (慣性スクロール停止)、コントラスト強調 (`w.system()` が文字と枠線を
-  強める)。`ceangal.font_scale()` / `reduce_motion()` / `high_contrast()`、
+  強める)。`almide_ui.font_scale()` / `reduce_motion()` / `high_contrast()`、
   テスト言語に `prefer 150 reduce-motion more-contrast` を追加。gallery の
   prefs.test (web / native) で 150% の表示を確認。Android / iOS の読み取りは
   型チェックのみ (実機設定の切り替えは CI 未対応)。
@@ -125,10 +125,10 @@ Read at the start of every session; update at the end.
 - 入力補完付きコンボボックス `w.autocomplete` を追加 (ADR 0013 追記)。
   gallery の City 欄、autocomplete.test (web / native) と Chrome E2E で確認。
 - コンテキストメニュー (`w.context_menu`、右クリック / 長押し 0.5 秒) を
-  追加 (ADR 0019)。`v.on_context`、`ceangal.open_popup_at`、テスト言語に
+  追加 (ADR 0019)。`v.on_context`、`almide_ui.open_popup_at`、テスト言語に
   `context "Label"` を追加。gallery の popups.test (web / native) と
   Chrome の長押し E2E で確認。
-- トースト (`ceangal.toast`) とツールチップ (`w.tooltip`) を追加 (ADR 0018)。
+- トースト (`almide_ui.toast`) とツールチップ (`w.tooltip`) を追加 (ADR 0018)。
   スクリーンリーダー向けに status / alert / tooltip ロールを全ホストに追加し、
   web ではページに常駐する live region でトーストを読み上げ。gallery の
   announce.test (web / native) と Chrome E2E で確認。
@@ -141,7 +141,7 @@ Read at the start of every session; update at the end.
 - テキストビューの折り返し (`v.wrapped()`、`w.body` は既定で折り返し)。
   1 回目のレイアウト後に幅に応じた行数で高さを決めて再レイアウト。
   gallery に英語・日本語の段落を追加し web / native で確認。
-- UAX #14 の行分割を実装 (ADR 0017, `ceangal.linebreak`)。Unicode の
+- UAX #14 の行分割を実装 (ADR 0017, `almide_ui.linebreak`)。Unicode の
   LineBreakTest.txt のうち対象範囲の 8014 行が全て一致 (CI)。エディタの
   ソフトラップが CJK の文字間・禁則・ハイフン後で折り返し、絵文字や結合
   文字の途中では切らない。web でフォールバックフォント読み込み前の幅で
@@ -197,7 +197,7 @@ item, the first green CI run on main that deploys Pages, waits for a push
 - snaidhm: one WGSL program, instanced quads (fill / stroke / shadow / glyph /
   image), clip stack, image batches; `native/gpu.rs` on wgpu 30 with per-context
   handle tables, surface or offscreen target, readback, external textures.
-- ceangal runtime: closure-based views, flex layout (74 Yoga tests), paint,
+- Almide UI runtime: closure-based views, flex layout (74 Yoga tests), paint,
   hit testing, dispatch. Native host (winit + headless scripted mode) and web
   host (WebGPU, DOM events, hidden-textarea IME, ARIA overlay, storage, fetch).
 
@@ -205,7 +205,7 @@ item, the first green CI run on main that deploys Pages, waits for a push
 - Font engine in Almide (`snaidhm/src/font.almd`): TrueType cmap 4/12, glyf
   simple + composite, coverage rasteriser, shelf-packed R8 atlas; fallback
   chain ui → cjk → mono. Bundled OFL fonts subset by `tools/build_fonts.py`.
-- `ceangal/src/editor.almd`: code editor + text field (selection, undo/redo,
+- `almide_ui/src/editor.almd`: code editor + text field (selection, undo/redo,
   IME preedit, clipboard, diagnostics, gutter, Almide syntax highlighting).
 - Pixel parity web vs native: max diff 0 on every case; 10k-line scroll bench
   p95 ≈ 4.5 ms web, ≈ 9 ms native (budget 16.7 ms).
@@ -223,10 +223,10 @@ item, the first green CI run on main that deploys Pages, waits for a push
   shown masked (`ed.with_secret`). System prompt: `assets/ai/system.md`.
 - Native host: async results (`sys::post_result` / `finish_async`, event-loop
   waker, headless `wait`), real HTTP (`ureq`, streamed, `http_cancel`), file
-  dialogs (`rfd`; headless `CEANGAL_DOWNLOADS` / `CEANGAL_OPEN_FILE`).
+  dialogs (`rfd`; headless `ALMIDE_UI_DOWNLOADS` / `ALMIDE_UI_OPEN_FILE`).
 - Compiler service: `apps/playground/compiler` (the almide crate at v0.66.0,
   wasm-bindgen) in a Worker (`hosts/web/runner-worker.js`) with a WASI shim.
-- Accessibility: ceangal emits a flat a11y tree (role, label, value, focus)
+- Accessibility: Almide UI emits a flat a11y tree (role, label, value, focus)
   when `a11y_active()`; the web ARIA overlay always consumes it. E2E tests
   drive the app through it.
 - `tools/build_web.sh` → `dist/web`. `tests/wasm_stubs.mjs` fails the build if a
@@ -240,11 +240,11 @@ item, the first green CI run on main that deploys Pages, waits for a push
   suites, uploads screenshots, and deploys `dist/web` to Pages on main.
 
 ### M3 — user GUI on the web (2026-10-04)
-- The compiler service embeds `ceangal` and `snaidhm` (build.rs, `import self.x`
+- The compiler service embeds `almide_ui` and `snaidhm` (build.rs, `import self.x`
   rewritten to `import <pkg>.x` since provided modules carry no package id) and
   resolves them for user programs; `apps/todo` is the demo, also the "Todo app"
   example (CI checks the two are identical).
-- Programs exporting `ceangal_event` run as a window over the Visual pane:
+- Programs exporting `almide_ui_event` run as a window over the Visual pane:
   `hosts/web/gui.js` (page side, DomUi) + `gui-worker.js` (Worker, own
   GPUDevice, OffscreenCanvas, in-memory storage, handle/texture limits,
   watchdog). host.js is split: `dom.js` holds every DOM concern.
@@ -263,7 +263,7 @@ item, the first green CI run on main that deploys Pages, waits for a push
   generated `guest_abi.rs` (gpu/clipboard → host; sys/storage/… sandboxed),
   fuel per event, input + IME caret forwarded from the Visual pane.
 - Native host: async results + waker, `ureq` HTTP with cancel, `rfd` file
-  dialogs, headless virtual clock, `CEANGAL_A11Y_DUMP` for tests.
+  dialogs, headless virtual clock, `ALMIDE_UI_A11Y_DUMP` for tests.
 - `tests/e2e/native.mjs`: 11 scenarios incl. the Todo window and all 29
   fixtures/examples byte-identical with the CLI. Passes on macOS and on Linux
   (aarch64 Docker, lavapipe: `tools/docker/linux.Dockerfile`); CI jobs
@@ -279,18 +279,18 @@ item, the first green CI run on main that deploys Pages, waits for a push
   signed AAB (Play upload) and a universal APK for arm64-v8a and x86_64,
   targetSdk 37, min 26. Libraries are 16 KB aligned (`zipalign -c -P 16`),
   and `apksigner verify` and `bundletool validate` both pass.
-- The host's per-target crates live in `ceangal/native/ceangal_platform`
+- The host's per-target crates live in `almide_ui/native/almide_ui_platform`
   (desktop arboard / rfd / keyring; mobile fallbacks; Android JNI helpers).
 - Mobile host: touch → pointer ids ≥ 1, the surface is dropped on suspend
   and recreated on resume, and safe-area insets (Android `WindowInsets`
-  incl. the IME; iOS safe area) arrive as event 11. ceangal lays the app out
+  incl. the IME; iOS safe area) arrive as event 11. Almide UI lays the app out
   inside them. Also: the soft keyboard follows the text focus, Back maps to
   Escape, the deep link comes from the intent data, assets from the
   AssetManager, and stdout / stderr / `log` go to logcat.
 - GPU: on Android the host tries Vulkan, then GL, one backend per instance,
   with the display handle (EGL `BadAlloc` otherwise).
 - `tests/e2e/android.mjs` (emulator, `adb input`, a11y tree via logcat with
-  `debug.ceangal.a11y` / `gui_a11y`):
+  `debug.almide_ui.a11y` / `gui_a11y`):
   - Todo app: type with the soft keyboard + Enter, toggle, remove,
     background → foreground, safe area.
   - Playground: compiles and runs on the device, and the Todo program runs
@@ -315,7 +315,7 @@ item, the first green CI run on main that deploys Pages, waits for a push
 - Key bar (記号入力バー, 2026-10-05): while the on-screen keyboard is up
   for the code editor, two rows above it — Tab, ← ↑ ↓ →, ( ) { } [ ] and
   " = |> => : . , _ + - < >. Taps keep the editor focused
-  (`v.keeps_focus`); `ceangal.soft_keyboard()` is true while the keyboard
+  (`v.keeps_focus`); `almide_ui.soft_keyboard()` is true while the keyboard
   adds to the bottom inset (Back / dismiss hides the bar with it).
 - Every platform's E2E now edits the Todo example before running it (a tap
   at the top of the source, six lines down, a new task typed in front of
@@ -323,7 +323,7 @@ item, the first green CI run on main that deploys Pages, waits for a push
   program shows the edit; and the fixtures + console examples run on the
   device on Android and iOS too, stdout compared with the CLI
   (`tests/lib/fixtures.mjs`; the runner reports runs through logcat /
-  `CEANGAL_RUN_LOG` in test mode).
+  `ALMIDE_UI_RUN_LOG` in test mode).
 - Fixed on every platform along the way: a resized user-program window kept
   drawing its old texture (a freed texture handle's number was reused and
   snaidhm's bind group cache still pointed at the old texture).
@@ -369,65 +369,65 @@ item, the first green CI run on main that deploys Pages, waits for a push
   id (stopping an earlier run reported "stopped" at once and was taken for
   the AI's result).
 - Readable API errors (401/403 key refused, 429, unreachable).
-- ceangal: `scroll_to_end(key)`, `a11y_hidden`, and a scroll view whose
+- Almide UI: `scroll_to_end(key)`, `a11y_hidden`, and a scroll view whose
   content fits no longer scrolls by its bottom padding.
 - Not yet tried with a real provider key (tests use mock providers): Human
   TODO.
 
-### Framework: `ceangal.toml` + the `ceangal` CLI (2026-10-05, ADR 0006)
-- `cli/` (Almide; `tools/ceangal` builds it on first use): `new`, `build`
+### Framework: `almide-ui.toml` + the `almdui` CLI (2026-10-05, ADR 0006)
+- `cli/` (Almide; `tools/almdui` builds it on first use): `new`, `build`
   (web native macos ios ios-sim android linux windows), `run` (web, desktop,
   ios simulator, android device/emulator with its log), `icons`, `env`,
-  `info`. The framework comes from `[framework] path`, `$CEANGAL_SDK` or a
-  clone at tag `v<version>` in `~/.ceangal/sdk`.
+  `info`. The framework comes from `[framework] path`, `$ALMIDE_UI_SDK` or a
+  clone at tag `v<version>` in `~/.almdui/sdk`.
 - Every script in `tools/` takes the app from APP_* variables
-  (`tools/app_env.sh`; on their own they load `$CEANGAL_APP`, default the
+  (`tools/app_env.sh`; on their own they load `$ALMIDE_UI_APP`, default the
   playground, so CI calls them as before). No script names an app; the
   playground's compiler crate, compiler build, runner extension and page
-  are its `ceangal.toml` settings. `app.env` and `icon.env` are gone.
+  are its `almide-ui.toml` settings. `app.env` and `icon.env` are gone.
 - Icons from one picture (`tools/app_icons.py`, existing files kept); web
   page / manifest / boot script, privacy manifest, Flatpak manifest /
-  desktop entry / metainfo written from `ceangal.toml` when the app has
+  desktop entry / metainfo written from `almide-ui.toml` when the app has
   none.
 - Checked locally: playground web (file set identical to before) + web
   E2E, native + native E2E, macOS package, exported Rust project builds
-  with cargo alone; Todo Mac app; Todo Android E2E; a `ceangal new` app
+  with cargo alone; Todo Mac app; Todo Android E2E; a `almdui new` app
   outside the repository on the web (headless Chrome, clicked), macOS,
   the iOS simulator and the Android emulator.
 - CI: `framework` job (a new app built for the web and the Mac); the
   reusable `.github/workflows/app.yml` for apps in their own repositories
-  (written by `ceangal new`). Its Windows / Linux / Android / iOS jobs run
+  (written by `almdui new`). Its Windows / Linux / Android / iOS jobs run
   for the first time when an app uses it.
 
 ### Framework: dev loop, releases, services, docs (2026-10-05, ADR 0007)
-- `ceangal dev`: web (serves, rebuilds on save, open pages reload, a
+- `almdui dev`: web (serves, rebuilds on save, open pages reload, a
   failed build's error covers the page until fixed) and desktop (rebuild +
   restart; a failed build keeps the running app). `tests/e2e/dev.mjs` (web
   in headless Chrome, and the Mac app) runs in the `framework` CI job.
-- `ceangal --version`, `ceangal doctor [target…]` (tools/doctor.sh: each
+- `almdui --version`, `almdui doctor [target…]` (tools/doctor.sh: each
   target's tools, with how to get the missing ones).
 - `.github/workflows/release.yml` on tags: universal macOS, static Linux
   x86_64/aarch64 (musl), Windows binaries on the release; then
   `install.sh` / `install.ps1` from the release on three OSes, a new app,
   built for the web against the tagged framework.
-- `ceangal.storage`, `ceangal.http`, `ceangal.asset(_text)`, `open_url`,
+- `almide_ui.storage`, `almide_ui.http`, `almide_ui.asset(_text)`, `open_url`,
   `set_title`, `save_file`, `open_text_file`: string-level wrappers over
   the ABI. `tests/apps/services` checks them and an app's own Rust + JS
   extension (web in Chrome, native build) in CI.
-- Docs: `docs/guide` (getting started, UI, ceangal.toml, CLI, stores and
+- Docs: `docs/guide` (getting started, UI, almide-ui.toml, CLI, stores and
   signing, native extensions); `docs/api` generated from the sources by
-  `tools/gen_api_docs.py`, checked current in CI. `ceangal new` writes a
-  README; doc comments added to the `ceangal` module.
+  `tools/gen_api_docs.py`, checked current in CI. `almdui new` writes a
+  README; doc comments added to the `almide_ui` module.
 - `app.yml` imports the Mac signing certificates like this repository's
   CI (it only passed the identity names before).
 - Released v0.2.0 (2026-10-05): the release workflow built the four CLI
   binaries and installed them on macOS, Linux and Windows (each built a new
-  app for the web against v0.2.0). ceangal-hello moved to v0.2.0: all six
+  app for the web against v0.2.0). almide-ui-hello moved to v0.2.0: all six
   platform jobs green. The tag is lightweight (an annotated tag makes
   `git clone --branch` warn in every app's first build).
 
 ### Framework: standard controls, manifest checks (2026-10-05, ADR 0008)
-- `ceangal.widgets`: buttons, checkbox, switch, radio group, segmented,
+- `almide_ui.widgets`: buttons, checkbox, switch, radio group, segmented,
   slider, progress, text field, text styles, card, list row, dialog; Theme
   light / dark / system. Keyboard (Tab, Enter/Space, arrows), focus ring,
   hover / press, roles and states for screen readers.
@@ -436,8 +436,8 @@ item, the first green CI run on main that deploys Pages, waits for a push
 - Layout: wrap rows inside columns, percentage sizes of in-flow children,
   absolute left+right / top+bottom stretch (tests added).
 - `apps/gallery` + `tests/e2e/gallery.mjs` (CI `framework` job). The
-  `ceangal new` template uses the controls.
-- `ceangal test`: tests/*.test (tap / type / key / see / not / wait /
+  `almdui new` template uses the controls.
+- `almdui test`: tests/*.test (tap / type / key / see / not / wait /
   shot by accessible label) on the web build (headless Chrome) and the
   native build (headless); gallery, todo and the template have tests; CI
   runs them on macOS, Linux and Windows. docs/guide/testing.md.
@@ -451,12 +451,12 @@ item, the first green CI run on main that deploys Pages, waits for a push
 
 ### Framework: text shaping and the rest of the quality list (2026-10-06)
 - OpenType layout engine (`snaidhm/src/otl.almd`: GDEF, GSUB 1/2/4/5/6/7,
-  GPOS 1/2/4/6/8/9) and an Indic shaper (`ceangal/src/indic.almd`) for
+  GPOS 1/2/4/6/8/9) and an Indic shaper (`almide_ui/src/indic.almd`) for
   Devanagari, Bengali and Tamil (ADR 0010). 203 words match HarfBuzz
   exactly (glyphs, clusters, offsets; `tests/shaping/indic.txt` from
   `tools/gen_shaping_cases.py`, checked in CI). Glyphs carry clusters;
   the editor uses `text.edges` / `glyphs_in`. Typing Hindi into a text
-  field is a `ceangal test` (apps/gallery/tests/indic.test). Wasm budgets
+  field is a `almdui test` (apps/gallery/tests/indic.test). Wasm budgets
   rise by 45 KB; the 10k-line editor frame got faster (p95 13.4 → 11.8 ms
   native).
 - Colour emoji (ADR 0011): Twemoji Mozilla COLRv0 drawn layer by layer
@@ -473,14 +473,14 @@ item, the first green CI run on main that deploys Pages, waits for a push
   outside closes it and its release does nothing), `w.dropdown`,
   `w.menu_button`, roles 21–25 + expanded flags on every host
   (apps/gallery/tests/popups.test).
-- Android file picker: a framework Java activity (ceangal/android, javac +
+- Android file picker: a framework Java activity (almide_ui/android, javac +
   d8 into the app's dex) takes ACTION_OPEN_DOCUMENT's result and calls
   native code; the services E2E cancels with Back, then picks the file it
   saved.
 - RTL editing (ADR 0012): `bidi.layout` (logical, per character),
   `text.LineGeo` (caret / spans / glyphs / nearest), wrapped rows reordered
   on their own, visual arrows (apps/gallery/tests/rtl.test).
-- Arabic through the font's GSUB / GPOS (ADR 0014): `ceangal.arabic`
+- Arabic through the font's GSUB / GPOS (ADR 0014): `almide_ui.arabic`
   (HarfBuzz's joining state machine, mark reordering, form / rlig / calt /
   liga stages, GPOS kern / mark / mkmk / curs), otl GPOS 5
   (mark-to-ligature, `Info.comp`), bidi reduced to levels / order,
@@ -494,7 +494,7 @@ item, the first green CI run on main that deploys Pages, waits for a push
   `packed.hex` for the generated tables.
 - Web builds through a pinned wasm-opt -Oz (ADR 0015): `tools/wasm-opt`
   (Binaryen version_133, SHA-256 checked), explicit feature list, stub
-  check on Almide's own bytes first, skipped by `ceangal dev`. Budgets on
+  check on Almide's own bytes first, skipped by `almdui dev`. Budgets on
   the optimized module: 170 / 152 / 150 KB (were 225 / 204 / 202).
 - Bidi per UAX #9 (ADR 0016): explicit embeddings / overrides /
   isolates, isolating run sequences, W1 W7 N1 N2 I1 I2 L1; 1000-line
@@ -502,7 +502,7 @@ item, the first green CI run on main that deploys Pages, waits for a push
   `tests/bidi/cases.txt`); caret drawn left of an RTL character's left
   edge; isolate typed in apps/gallery/tests/rtl.test.
 - Virtual lists (ADR 0020): `w.virtual_list` (fixed row height, spacers,
-  4 rows of overscan), `ceangal.scroll_offset`; gallery 10,000 rows,
+  4 rows of overscan), `almide_ui.scroll_offset`; gallery 10,000 rows,
   longlist.test, Chrome wheel E2E.
 - Autocomplete (ADR 0013 update): `w.autocomplete`, suggestions by
   substring (prefix first), keys, Escape until the text changes; combo
@@ -514,24 +514,24 @@ item, the first green CI run on main that deploys Pages, waits for a push
   long-press E2E.
 - Toasts, tooltips, live regions (ADR 0018): roles 26 status / 27 alert
   / 28 tooltip on every host, persistent web live regions,
-  `ceangal.toast`, `w.tooltip`, `hover_rested` / `keyboard_focused`;
+  `almide_ui.toast`, `w.tooltip`, `hover_rested` / `keyboard_focused`;
   gallery announce.test + Chrome E2E.
 - Wrapping text views (ADR 0017 update): `v.wrapped()`, `w.body` wraps;
   second layout pass with the rows' heights; paint draws the measured rows.
 - Android E2E: no stylus handwriting, touchscreen taps (the key-bar step
   now passes on the local arm64 emulator too); adb commands wait for the
   device and retry when the emulator's connection drops for a moment.
-- Line breaking by UAX #14 (ADR 0017): `ceangal.linebreak` (LB2–LB31
+- Line breaking by UAX #14 (ADR 0017): `almide_ui.linebreak` (LB2–LB31
   except LB28a / LB30b; classes = block defaults + a 1.5 KB table from
   `tools/gen_linebreak.py`), 8014 LineBreakTest.txt lines in CI; the
   editor's soft wrap uses it (caret stops when no opportunity fits);
   wrap cache keyed on `text.font_generation()`.
-- `ceangal dev` on Windows runs the app from a copy (the build could not
+- `almdui dev` on Windows runs the app from a copy (the build could not
   replace the locked .exe).
 - Phones: system clipboard, iOS share sheet / document picker, Android
   shared Downloads; TalkBack (AccessKit injecting adapter) and iOS
   VoiceOver trees checked in CI.
-- `ceangal.toml` checks: unknown keys warn with a suggestion; types, ID /
+- `almide-ui.toml` checks: unknown keys warn with a suggestion; types, ID /
   version / colour / build forms and paths are errors
   (`tests/cli/manifest_check.sh`).
 
@@ -556,7 +556,7 @@ item, the first green CI run on main that deploys Pages, waits for a push
 - Web passes the safe-area insets (env()) to the app.
 - The header follows the theme too (dark ground + the light-tailed mark in
   dark mode, white + the colour mark in light mode).
-- ceangal scroll views (`v.scroll_y(key)`): wheel, finger drag with momentum
+- Almide UI scroll views (`v.scroll_y(key)`): wheel, finger drag with momentum
   (cancels the press under the finger), clipped and hit-tested correctly;
   the Examples menu uses one (70% of the screen at most).
 
@@ -584,7 +584,7 @@ and worth doing next:
 
 ## Known issues / workarounds
 - Size: `string.to_lower` (Almide stdlib) brings Unicode case tables, about
-  26 KB of optimized wasm. ceangal lowers A–Z by hand where it needs to
+  26 KB of optimized wasm. Almide UI lowers A–Z by hand where it needs to
   (`widgets.lower`). Check the budget before using case mapping in the
   framework.
 - CI / local Android: Gboard took adb's injected taps for a stylus and
@@ -620,27 +620,27 @@ and worth doing next:
   (widgets) and `keep_geo_spans` (editor) were added today. #3438 is open.
 - almide/almide#3472 (filed 2026-10-07) — a type alias in a dependency
   package resolves to a same-named type of the depending package (snaidhm's
-  `Rgba` vs a new ceangal `Rgba`): `ceangal.color`'s type is `Swatch`.
+  `Rgba` vs a new Almide UI `Rgba`): `almide_ui.color`'s type is `Swatch`.
 - almide/almide#3473 (filed 2026-10-07) — natively, a record literal is
   emitted as another package's struct with the same fields (E0308).
-  `ceangal.color.Swatch` uses `red` / `green` / `blue` / `alpha` so it
+  `almide_ui.color.Swatch` uses `red` / `green` / `blue` / `alpha` so it
   doesn't share `snaidhm.Color`'s fields.
 - almide/almide#3438 — bidi control characters in a string literal break
   native builds (rustc `text_direction_codepoint_in_literal`): build them
   with `string.from_codepoint`; tests use code point lists.
-- almide/almide#3424 — a failing test in the ceangal package shows as a
-  rustc error (`almide_rt_ceangal_v0_dispatch` not found): run
+- almide/almide#3424 — a failing test in the almide_ui package shows as a
+  rustc error (`almide_rt_almide_ui_v0_dispatch` not found): run
   `almide test --target wasm` to see the assertion.
 - almide/almide#3417 — `println` output is held until exit in programs
-  built by the standard codegen: `ceangal dev` prints through `dev_say`.
+  built by the standard codegen: `almdui dev` prints through `dev_say`.
 - almide/almide#3419 — a top-level fn with a `Bytes` parameter as a value
   does not compile natively: `on_result` handlers are passed as lambdas.
 - almide/almide#3420 — wasm frees a `Bytes` before a value-returning
   extern call in tail position reads it: such calls are bound to a `let`
-  first (`ceangal.save_file`, the playground's `http_begin` and
+  first (`almide_ui.save_file`, the playground's `http_begin` and
   `runner_gui_text`).
 - almide/toml#2 — almide/toml does not build with Almide 0.66: the CLI
-  parses `ceangal.toml` with the `toml` crate (native helper) and reads JSON.
+  parses `almide-ui.toml` with the `toml` crate (native helper) and reads JSON.
 - almide/almide#3379 — no process run with inherited stdio + exit code: the
   CLI's `sh_run` helper.
 - almide/almide#3381 — git dependencies cannot name a package in a repo
@@ -649,7 +649,7 @@ and worth doing next:
 - almide/almide#3349 — `build --cdylib -o <path>` uses the path as the crate
   name: build with `-o <name>` and move `lib<name>.so`.
 - almide/almide#3350 — `[native-deps]` cannot be target-specific: the
-  `ceangal_platform` facade crate (ADR 0004).
+  `almide_ui_platform` facade crate (ADR 0004).
 - almide/almide#3359 — the Windows release zip has no top-level folder:
   tools/almide unzips into the asset-named folder.
 - almide/almide#3358 — `[]` in a record spread update fails E018: a typed
@@ -662,14 +662,14 @@ and worth doing next:
   `RUSTC_BOOTSTRAP=1`, clang builtins linked).
 - Clipboard (system), save (iOS share sheet, Android shared Downloads),
   the iOS document picker and the Android system picker (through
-  dev.ceangal.PickerActivity, 2026-10-06) work (tests/e2e/android_services.mjs,
+  dev.almide.ui.PickerActivity, 2026-10-06) work (tests/e2e/android_services.mjs,
   ServicesE2E).
 - almide/almide#3433 — a lambda parameter annotated `List[mod.T]` breaks
   when another module declares `T`: Indic uses a top-level fn instead.
 - Closure-only functions pinned with `let keep_x = x` (#3296) — but not one
   taking Bytes (#3419: colr.layers loops instead of mapping).
 - almide/almide#3281 — `@export` outside the root module is dropped: apps carry
-  the one-line `ceangal_event` forwarder.
+  the one-line `almide_ui_event` forwarder.
 - almide/almide#3283 — native leg emits the wrong struct for same-shape record
   literals: shared types (`lay.Size`, `snaidhm.Color`).
 - almide/almide#3286 — dependency `let` constants wall on wasm: enums are variants.
@@ -706,7 +706,7 @@ and worth doing next:
       1. Rename the heading to `## 0.3.0 — <date>`.
       2. Change `0.2.0` to `0.3.0` in `cli/src/main.almd` (`VERSION`),
          README.md, install.sh/.ps1 comments, docs/guide (getting-started,
-         cli, ceangal-toml) and tests/cli/manifest_check.sh.
+         cli, almide-ui-toml) and tests/cli/manifest_check.sh.
       3. Push and wait for CI to go green.
       4. `git tag v0.3.0 && git push origin v0.3.0`. release.yml takes the
          notes from CHANGELOG.md.

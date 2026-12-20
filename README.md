@@ -81,12 +81,6 @@ checkout instead of a release.
   binaries attached (`.github/workflows/release.yml`).
 - **Apps** live in their own repositories, like
   [almide-ui-hello](https://github.com/almide/almide-ui-hello).
-- Until 0.3.0 this framework was called ceangal (and this repository
-  almide-graphics/ceangal2). The earlier
-  [ceangal](https://github.com/almide-graphics/ceangal),
-  [snaidhm](https://github.com/almide-graphics/snaidhm) and
-  [ceangal-native](https://github.com/almide-graphics/ceangal-native) are
-  archived; this repository replaces them.
 
 ## Build and run
 
