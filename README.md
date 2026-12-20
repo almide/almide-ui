@@ -31,16 +31,17 @@ is a Almide UI app, built from `apps/playground` in this repository.
 
 ### Compared with GPUI
 
-[GPUI](https://github.com/zed-industries/zed/tree/main/crates/gpui), the framework Zed is built with, is the
+[GPUI](https://github.com/zed-industries/gpui), the framework Zed is built with, is the
 closest relative: it also draws the whole UI on the GPU with its own
-renderer. The difference is where the app runs.
+renderer, and it runs in the browser through WebAssembly too. The two
+cover much the same ground. The differences are the language, Android, and
+a CLI that makes every store's package.
 
 | | Almide UI | GPUI |
 |---|---|---|
 | language | Almide | Rust |
-| platforms | web, iOS, Android, macOS, Windows, Linux | desktop (macOS, Windows, Linux) |
-| renderer | snaidhm (wgpu, WebGPU in the browser) | its own, per platform |
-| packaging | store packages from the CLI | up to the app |
+| platforms | web, iOS, Android, macOS, Windows, Linux | macOS, Windows, Linux, FreeBSD, web (WebAssembly); iOS experimental |
+| renderer | snaidhm (wgpu, WebGPU in the browser) | its own, on Metal, DirectX 11 or wgpu by platform |
 
 ## Make an app
 
