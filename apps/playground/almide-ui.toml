@@ -19,7 +19,7 @@ path = "../.."
 
 [native]
 dir = "native"                   # runner.rs: the compiler service and wasmi
-deps = { almide-compiler-service = { path = "compiler" }, wasmi = "2", serde_json = "1" }
+deps = { almide-compiler-service = { path = "compiler" }, wasmi = { version = "2", features = ["simd"] }, serde_json = "1" }  # simd: Almide 0.71 emits SIMD
 
 [web]
 out = "../../dist/web"           # what GitHub Pages serves

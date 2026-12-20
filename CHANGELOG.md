@@ -21,7 +21,9 @@ release. The release workflow takes the release notes from this file.
   pass `--allow-incomplete-verification`: four framework functions are
   not yet covered by Almide's memory-safety certificate
   (almide/almide#5535, almide/almide#5536). The wasm is SIMD, and wasm
-  budgets are todo 184 KB and gallery 210 KB.
+  budgets are todo 184 KB and gallery 210 KB. The Playground compiles with
+  0.71.3 as well (its compiler crates and Flatpak source had stayed on
+  0.69.1-rc1), and the native Playground runs SIMD programs (wasmi `simd`).
 - New apps and the guide no longer pin closure-only functions with
   `let keep_x = x`: almide/almide#3296 is fixed.
 - [Versions and compatibility](docs/guide/versions.md): which Almide each

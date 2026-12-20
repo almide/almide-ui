@@ -322,7 +322,7 @@ pub fn compile_project_to_rust(files_json: &str, entry: &str) -> Result<String, 
             &checker.env.user_modules,
         );
         let saved_table = std::mem::replace(&mut checker.env.import_table, mod_table);
-        let mod_ir = lower::lower_module(name, &mod_prog, &checker.env, &checker.type_map, None);
+        let mod_ir = lower::lower_module(name, &mod_prog, &checker.env, &checker.type_map, None, None);
         checker.env.import_table = saved_table;
         ir.modules.push(mod_ir);
     }

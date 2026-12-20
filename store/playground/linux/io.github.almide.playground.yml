@@ -43,7 +43,7 @@ modules:
       # (almide/almide#3361): unpack the matching source tree where
       # vendor/<crate>/../.. lands.
       - type: archive
-        url: https://github.com/almide/almide/archive/refs/tags/v0.69.1-rc1.tar.gz
-        sha256: eeffeb987a7e3d0efdab3e6ac3ca98c02311e2a1c1ad35f91bc50888971a7221
+        url: https://github.com/almide/almide/archive/refs/tags/v0.71.3.tar.gz
+        sha256: c7ba48836bbe9afdce26a1ad903b50357466297a29a124df23ab4a407723b8e4
         dest: cargo
       - cargo-sources.json
