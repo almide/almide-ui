@@ -23,11 +23,24 @@ export function runnerExtension({ compiler = "./compiler/almide_compiler_service
     let guiRect = [0, 0, 0, 0];
     const deliver = (id, status, body) => host.deliver(id, status, typeof body === "string" ? enc.encode(body) : body);
 
+    // Whether the worker has loaded the compiler. Its answer to the version
+    // request (id 0) comes once loading is over (or failed). Until then no
+    // request's clock runs: on a slow connection the download alone can
+    // outlast the run timeout, and a timeout restarts the worker, which starts
+    // the download again.
+    let loaded = false;
+
     function spawn() {
+      loaded = false;
       worker = new Worker(workerSrc, { type: "module" });
       worker.onmessage = (e) => {
         const m = e.data;
-        if (m.id === 0) { version = m.version || ""; return; }
+        if (m.id === 0) {
+          version = m.version || "";
+          loaded = true;
+          for (const id of pending.keys()) arm(id);
+          return;
+        }
         if (!pending.has(m.id)) return;
         if (m.event === "stdout") return deliver(m.id, 100, m.line);
         if (m.event === "stderr") return deliver(m.id, 101, m.line);
@@ -85,9 +98,10 @@ export function runnerExtension({ compiler = "./compiler/almide_compiler_service
     }
 
     // (Re)start request `id`'s clock: no answer within its timeout ends it.
+    // The clock starts once the compiler has loaded (see `loaded`).
     function arm(id) {
       const p = pending.get(id);
-      if (!p?.timeoutMs) return;
+      if (!p?.timeoutMs || !loaded) return;
       clearTimeout(p.timer);
       p.timer = setTimeout(() => { if (pending.has(id)) restart("timeout"); }, p.timeoutMs);
     }
