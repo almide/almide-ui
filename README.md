@@ -29,6 +29,23 @@ is a Almide UI app, built from `apps/playground` in this repository.
   native pixels.
 - **Small on the web.** The starter app is a 160 KB wasm file.
 
+### What it is made of
+
+The UI itself is Almide. Under it, each platform has a thin host written in
+its own language, and the hosts implement the same 77-function ABI
+([docs/abi.md](docs/abi.md)):
+
+| language | lines | what it does |
+|---|---|---|
+| Almide | 12,846 (1,404 of them tests) | layout (Flexbox), text shaping, bidi and line breaking, widgets, the editor, building each frame; the CLI |
+| Rust | 3,802 | the native host: windows and input ([winit](https://github.com/rust-windowing/winit)), the GPU ([wgpu](https://wgpu.rs)), screen readers ([AccessKit](https://accesskit.dev)), storage, clipboard, files, network; the CLI's helpers |
+| JavaScript | 1,236 | the web host: the same ABI on WebGPU and the DOM |
+| Java | 67 | Android's file picker |
+
+An app is written in Almide only; Rust comes in when an app adds a
+[native extension](docs/guide/native.md). (Counted on the framework,
+without the apps and the Playground.)
+
 ### Compared with GPUI
 
 [GPUI](https://github.com/zed-industries/zed/tree/main/crates/gpui), the framework Zed is built with, is the
@@ -37,7 +54,8 @@ renderer. The difference is where the app runs.
 
 | | Almide UI | GPUI |
 |---|---|---|
-| language | Almide | Rust |
+| apps are written in | Almide | Rust |
+| the framework is written in | Almide, with a Rust and a JS host | Rust |
 | platforms | web, iOS, Android, macOS, Windows, Linux | desktop (macOS, Windows, Linux) |
 | renderer | snaidhm (wgpu, WebGPU in the browser) | its own, per platform |
 | packaging | store packages from the CLI | up to the app |
