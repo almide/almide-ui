@@ -1,7 +1,7 @@
 # ADR 0016 — Bidi: embeddings, overrides and isolates, checked against unicode-bidi
 
 ## Context
-`ceangal.bidi` (ADR 0009) was a reduced Unicode Bidirectional Algorithm
+`almide_ui.bidi` (ADR 0009) was a reduced Unicode Bidirectional Algorithm
 for one line:
 - the paragraph direction from the first strong character;
 - numbers kept left to right;

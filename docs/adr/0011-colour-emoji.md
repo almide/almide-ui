@@ -47,4 +47,4 @@ palette colours.
   when a page shows an emoji.
 - Twemoji's style is not the platform's (Apple, Google, Microsoft). An
   app that wants system emoji would need the host to rasterise them,
-  which ceangal does not do.
+  which Almide UI does not do.

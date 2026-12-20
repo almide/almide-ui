@@ -1,19 +1,18 @@
 # Changelog
 
-Framework releases: a tag `v<version>` that apps pin in `ceangal.toml`
-(`[framework] version`), with the `ceangal` CLI's binaries on the GitHub
+Framework releases: a tag `v<version>` that apps pin in `almide-ui.toml`
+(`[framework] version`), with the `almdui` CLI's binaries on the GitHub
 release. The release workflow takes the release notes from this file.
 
 ## Unreleased
 
-- **ceangal is now Almide UI** (breaking). The repository is
+- **The framework is Almide UI** (breaking), in the repository
   `almide/almide-ui`. In an app:
-  - `import ceangal…` → `import almide_ui…` (`almide_ui.run`,
-    `almide_ui.view`, …), and the export `ceangal_event` →
-    `almide_ui_event`;
-  - `ceangal.toml` → `almide-ui.toml`;
-  - the CLI `ceangal` → `almdui`, installed in `~/.almdui/bin`;
-  - `CEANGAL_*` environment variables → `ALMIDE_UI_*`;
+  - modules are `almide_ui…` (`import almide_ui`, `almide_ui.run`,
+    `almide_ui.view`, …), and the event export is `almide_ui_event`;
+  - the manifest is `almide-ui.toml`;
+  - the CLI is `almdui`, installed in `~/.almdui/bin`;
+  - environment variables are `ALMIDE_UI_*`;
   - CI: `uses: almide/almide-ui/.github/workflows/app.yml@v0.3.0`.
   Saved data stays where it was: it is kept under the app's id.
 - **Almide 0.71.3.** The build writes the capability grants Almide now
@@ -33,15 +32,15 @@ release. The release workflow takes the release notes from this file.
   `ALMIDE_VERSION` makes `tools/almide` use another release.
 - **Almide 0.69.1** (breaking): host fills are effects. The host writes
   straight into an `ffi.alloc` Region, so `storage.get`,
-  `storage.secret_get`, `ceangal.asset` and `ceangal.asset_text` are
-  `effect fn`s (call them with `!`), and so is `ceangal.dispatch` — an
-  app's `ceangal_event` is now `effect fn … = ceangal.dispatch(…)!`.
+  `storage.secret_get`, `almide_ui.asset` and `almide_ui.asset_text` are
+  `effect fn`s (call them with `!`), and so is `almide_ui.dispatch` — an
+  app's `almide_ui_event` is now `effect fn … = almide_ui.dispatch(…)!`.
   Event handlers are `effect` slots (`on_click`, `on_pointer`, `on_key`,
   `on_text`; the app's `on_key`, `on_text`,
   `on_frame`, `on_result`; the widgets' callbacks) so they can read host
   data; `view()` stays pure. Fonts load in the dispatcher before an event,
   not while text is measured.
-- **Colours**: `ceangal.color` parses CSS-style colour strings and
+- **Colours**: `almide_ui.color` parses CSS-style colour strings and
   lightens, darkens, saturates, turns the hue, mixes, and measures WCAG
   contrast. It behaves as tinycolor2 does, checked on 4808 recorded cases.
   It is the first library absorbed by the method of ADR 0023.
@@ -52,7 +51,7 @@ release. The release workflow takes the release notes from this file.
   describe. Extended Arabic-Indic digits count as numbers. (ADR 0016)
 - **Virtual lists from the keyboard**: rows take focus, and the arrows,
   Home / End and Page Up / Down move through every row, scrolling as
-  needed. New `ceangal.scroll_to(key, off)`. (ADR 0020)
+  needed. New `almide_ui.scroll_to(key, off)`. (ADR 0020)
 - **Web host**: after a press on something not clickable, keys reach the
   app again. The browser used to move focus away from the key sink.
 - **Context menus from the keyboard**: the menu key or Shift+F10 opens the
@@ -71,29 +70,29 @@ release. The release workflow takes the release notes from this file.
 - **Playground**: rendered HTML no longer puts a gap between pieces that
   have no space between them, such as `</strong>.`.
 - **Touch tooltips**: a long press on a control shows its `w.tooltip`
-  without pressing it; `ceangal test` gets a `hold "Label"` step. (ADR 0018)
+  without pressing it; `almdui test` gets a `hold "Label"` step. (ADR 0018)
 - **Keyboard detection**: hosts report the on-screen keyboard's height
-  (event 11's `a`), so `ceangal.soft_keyboard()` no longer guesses from the
+  (event 11's `a`), so `almide_ui.soft_keyboard()` no longer guesses from the
   bottom inset.
 - **Display preferences**: text views, fields and editors follow the
   system's text size (Dynamic Type, Android's font scale, the browser's font
-  size, Windows' text size, GNOME's text scaling); `ceangal.font_scale()`, `reduce_motion()` (momentum stops),
-  `high_contrast()` (`w.system()` strengthens text and borders); `ceangal
+  size, Windows' text size, GNOME's text scaling); `almide_ui.font_scale()`, `reduce_motion()` (momentum stops),
+  `high_contrast()` (`w.system()` strengthens text and borders); `almdui
   test` gets a `prefer` step. (ADR 0021)
 - **Virtual lists**: `w.virtual_list(th, key, count, row_h, row)` builds
-  only the rows on screen; `ceangal.scroll_offset(key)`. (ADR 0020)
+  only the rows on screen; `almide_ui.scroll_offset(key)`. (ADR 0020)
 - **Autocomplete**: `w.autocomplete(th, key, label, get, set, options)`, a
   combo box whose list follows the text. (ADR 0013)
 - **Context menus**: `w.context_menu(th, key, items, view)` opens on a
-  right-click or a long press; `v.on_context` for your own; `ceangal
+  right-click or a long press; `v.on_context` for your own; `almdui
   test` gets a `context "Label"` step. (ADR 0019)
-- **Toasts and tooltips**: `ceangal.toast(text)` (announced by screen
+- **Toasts and tooltips**: `almide_ui.toast(text)` (announced by screen
   readers through a live region) and `w.tooltip(th, text, control)` (after
   the pointer rests, or on keyboard focus). New accessibility roles:
   status, alert, tooltip. (ADR 0018)
 - **Text that wraps**: `v.wrapped()` (and every `w.body`) wraps onto as
   many lines as its width needs, with the same line breaking rules. (ADR 0017)
-- **Line breaking by UAX #14** (`ceangal.linebreak`): the editor's soft
+- **Line breaking by UAX #14** (`almide_ui.linebreak`): the editor's soft
   wrap breaks between CJK characters, after hyphens and spaces, never
   before closing punctuation or inside an emoji or conjunct; 8014 lines
   of Unicode's LineBreakTest.txt pass. Wrapped rows are measured again
@@ -103,7 +102,7 @@ release. The release workflow takes the release notes from this file.
   1000 random lines match unicode-bidi's order. The caret on a
   right-to-left character's left edge no longer covers it. (ADR 0016)
 - **Smaller web builds**: the app's wasm goes through a pinned `wasm-opt
-  -Oz` (about 28% smaller; the gallery 230 → 167 KB). `ceangal dev` skips
+  -Oz` (about 28% smaller; the gallery 230 → 167 KB). `almdui dev` skips
   it. Size budgets now measure the optimized module. (ADR 0015)
 - Emoji ZWJ sequences, flags and pointed Hebrew inside right-to-left text
   stay whole (clusters are laid out from the right).
@@ -120,9 +119,9 @@ release. The release workflow takes the release notes from this file.
 - **Dropdown and menu** (`w.dropdown`, `w.menu_button`): lists that float
   over the window, by pointer, keyboard and screen reader (combo box,
   list box, menu roles; expanded state). Underneath: `v.overlay()` and
-  `ceangal.open_popup` / `close_popup` / `popup_open` for popups of your
+  `almide_ui.open_popup` / `close_popup` / `popup_open` for popups of your
   own. (ADR 0013)
-- **Android file picker**: `ceangal.open_text_file()` opens the system
+- **Android file picker**: `almide_ui.open_text_file()` opens the system
   picker (a small framework activity takes its result for the
   NativeActivity).
 - **Right-to-left text in text fields and the editor**: shown in visual
@@ -133,22 +132,22 @@ release. The release workflow takes the release notes from this file.
   emoji as one character. (ADR 0011)
 - **Devanagari, Bengali and Tamil**, shaped with the fonts' OpenType
   tables (GSUB / GPOS) by a new layout engine (`snaidhm.otl`) and an Indic
-  shaper (`ceangal.indic`). Conjuncts, half forms, reph, pre-base vowel
+  shaper (`almide_ui.indic`). Conjuncts, half forms, reph, pre-base vowel
   signs and stacked marks match HarfBuzz on 203 test words, in labels and
   text fields. (ADR 0010)
-- **Standard controls** (`ceangal.widgets`): buttons, checkbox, switch,
+- **Standard controls** (`almide_ui.widgets`): buttons, checkbox, switch,
   radio group, segmented control, slider, progress bar, text field, text
   styles, card, list row, dialog; light / dark / system themes. Keyboard,
   focus ring, hover / press, and screen-reader roles and states built in.
-  `ceangal new` starts from them. (ADR 0008)
-- **`ceangal test`**: `tests/*.test`, steps that tap, type, press keys and
+  `almdui new` starts from them. (ADR 0008)
+- **`almdui test`**: `tests/*.test`, steps that tap, type, press keys and
   check what is on screen by accessible label, on the web build (headless
-  Chrome) and the native build (headless). `ceangal new` writes one;
+  Chrome) and the native build (headless). `almdui new` writes one;
   `app.yml` runs them.
-- **`ceangal.toml` is checked** on every command: unknown keys warn with
+- **`almide-ui.toml` is checked** on every command: unknown keys warn with
   the nearest known one; wrong types, malformed IDs / versions / colours
   and missing paths are errors.
-- Runtime: `ceangal.is_hovered` / `is_pressed`, `v.checked` / `selected` /
+- Runtime: `almide_ui.is_hovered` / `is_pressed`, `v.checked` / `selected` /
   `disabled`, accessibility roles for switch, slider, dialog, radio
   button / group and progress bar, screen-reader increment / decrement.
 - Layout: wrapping rows inside columns get the height of all their lines;
@@ -162,15 +161,15 @@ release. The release workflow takes the release notes from this file.
   and emoji fallback fonts; right-to-left lines in visual order (bidi).
   On the web, fallback fonts (CJK included) load on first use instead of
   before the app starts.
-- Screen readers: TalkBack on Android and VoiceOver on iOS see ceangal
+- Screen readers: TalkBack on Android and VoiceOver on iOS see Almide UI
   apps; plain text is read on every platform (it was empty to AccessKit
   readers before).
 - Releases carry `SHA256SUMS`, which `install.sh` / `install.ps1` verify.
 - Docs: a testing guide; the guide's examples are type-checked in CI;
   every public function is documented.
 - CLI: output before a child process is no longer delayed; the framework
-  download is quiet; `ceangal new` writes a Windows framework path TOML
-  can read; `ceangal dev` watches only what the build reads (a log in the
+  download is quiet; `almdui new` writes a Windows framework path TOML
+  can read; `almdui dev` watches only what the build reads (a log in the
   app directory no longer rebuilds forever) and survives a crashing app.
 - **Keys mean the same on every host** (host ABI 2). Hosts send each key
   as it is — characters as `1000 + c`, the back button as `62` — and
@@ -224,19 +223,19 @@ release. The release workflow takes the release notes from this file.
 
 ## 0.2.0 — 2026-10-05
 
-- **`ceangal dev`**: rebuilds on save; the web page reloads by itself and
+- **`almdui dev`**: rebuilds on save; the web page reloads by itself and
   shows a failed build's error; desktop apps restart. (ADR 0007)
 - **The CLI as binaries**: macOS (universal), Linux x86_64 / aarch64
   (static), Windows, installed by `install.sh` / `install.ps1`.
-- `ceangal --version`, `ceangal doctor` (what each platform needs, and
+- `almdui --version`, `almdui doctor` (what each platform needs, and
   how to get what is missing).
-- `ceangal.storage` (values and secrets), `ceangal.http`, `ceangal.asset`,
+- `almide_ui.storage` (values and secrets), `almide_ui.http`, `almide_ui.asset`,
   `open_url`, `set_title`, `save_file`, `open_text_file`.
 - The guide (`docs/guide`) and the generated API reference (`docs/api`).
 - `app.yml` imports the Mac signing certificates.
 
 ## 0.1.0 — 2026-10-05
 
-- `ceangal.toml` and the `ceangal` CLI (`new`, `build`, `run`, `icons`,
+- `almide-ui.toml` and the `almdui` CLI (`new`, `build`, `run`, `icons`,
   `env`, `info`); every platform's build and store packaging driven by the
   app's settings; the reusable `app.yml` workflow. (ADR 0006)

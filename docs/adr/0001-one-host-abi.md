@@ -2,10 +2,10 @@
 
 ## Context
 
-ceangal v1 rendered with WebGPU from JS and put all text, selection and IME
-in DOM elements, so it could only run in a browser. ceangal2 must run the
-same program on six platforms and also run *user* GUI programs inside the
-playground.
+The first version rendered with WebGPU from JS and put all text,
+selection and IME in DOM elements, so it could only run in a browser. This
+version must run the same program on six platforms and also run *user*
+GUI programs inside the playground.
 
 ## Decision
 
@@ -24,12 +24,12 @@ playground.
 * GPU state is per **context** (`GpuContext`), never process-global, so the
   playground and user programs cannot touch each other's objects and Stop
   is "drop the context".
-* The guest exposes one entry point, `ceangal_event(kind, a, b, x, y, z, w)`.
+* The guest exposes one entry point, `almide_ui_event(kind, a, b, x, y, z, w)`.
 
 ## Consequences
 
 * Each app root carries a one-line `@export` forwarding to
-  `ceangal.dispatch` (wasm exports only root-module functions —
+  `almide_ui.dispatch` (wasm exports only root-module functions —
   almide/almide#3281).
 * Library constants meant for apps are variants, not `let`s
   (almide/almide#3286).

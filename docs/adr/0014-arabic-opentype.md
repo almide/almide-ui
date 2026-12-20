@@ -10,7 +10,7 @@ engine (`snaidhm/src/otl.almd`) for the Indic scripts.
 
 ## Decision
 - **Arabic is shaped with the font's tables, as HarfBuzz's Arabic shaper
-  does** (`ceangal/src/arabic.almd`):
+  does** (`almide_ui/src/arabic.almd`):
   - marks are put in HarfBuzz's order (shadda first; the hamza-like marks
     moved to the front of their run);
   - each letter's form comes from HarfBuzz's joining state machine, using

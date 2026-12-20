@@ -1,7 +1,7 @@
 # ADR 0009 — Text beyond Latin: per-script fonts, joining and bidi without OpenType shaping
 
 ## Context
-ceangal drew text with Inter (Latin only), JetBrains Mono and a Japanese
+Almide UI drew text with Inter (Latin only), JetBrains Mono and a Japanese
 CJK font, through its own TrueType parser and rasteriser (snaidhm.font):
 glyph lookup by cmap and advance widths, with no GSUB/GPOS shaping.
 Greek, Cyrillic, Arabic, Hebrew, Thai and emoji showed as boxes, and
@@ -16,7 +16,7 @@ right-to-left text read backwards.
   character whose script has a font tries that font first, then the
   style's chain. Formatting characters (ZWJ, variation selectors,
   skin-tone modifiers, direction marks) draw nothing.
-- **Arabic joining through presentation forms** (`ceangal/src/bidi.almd`):
+- **Arabic joining through presentation forms** (`almide_ui/src/bidi.almd`):
   each letter's contextual form (isolated, initial, medial, final) by its
   joining type, lam-alef ligatures, marks transparent. This covers Arabic,
   Persian and Urdu letters without a GSUB interpreter. (Replaced by the
@@ -27,7 +27,7 @@ right-to-left text read backwards.
   surroundings, runs reversed by level, brackets mirrored. No explicit
   embeddings or isolates (LRE/RLI…): they are dropped as invisible.
   (Since ADR 0016 they are followed, checked against unicode-bidi.)
-- Labels and text (`ceangal.text.width`, `draw`) go through joining and
+- Labels and text (`almide_ui.text.width`, `draw`) go through joining and
   reordering. The editor keeps logical order, because its caret and
   selection are computed on the stored text.
 - **Fallback fonts load lazily on the web.** CJK (2.3 MB) used to load

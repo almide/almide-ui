@@ -21,9 +21,9 @@ Controls also had no tooltips.
   each commit, it puts the text of the status and alert nodes into them.
   Screen readers announce changes to a region that already exists, not
   regions that appear.
-- **`ceangal.toast(text)`** shows a bubble near the bottom of the window,
+- **`almide_ui.toast(text)`** shows a bubble near the bottom of the window,
   as an overlay, for 4 s of frame time. It is a status, so it is
-  announced. Frame time comes from the host clock, so `ceangal test`'s
+  announced. Frame time comes from the host clock, so `almdui test`'s
   `wait` expires it the same way natively and on the web.
 - **`w.tooltip(th, text, control)`** shows `text` under the control in two
   cases:
@@ -53,13 +53,13 @@ Controls also had no tooltips.
   tooltip shows it while the finger stays down and for 1.5 s after it
   lifts, and doesn't press the control:
   - `w.tooltip` gives the control a context handler (ADR 0019) that acts
-    only for a touch (`ceangal.context_by_touch()`), so a right-click does
+    only for a touch (`almide_ui.context_by_touch()`), so a right-click does
     nothing;
   - a control that already has a context menu keeps it, and gets no touch
     tooltip;
   - a new touch anywhere puts the tooltip away.
 
-  `ceangal test` gets a `hold "Label"` step (a finger held 0.6 s).
+  `almdui test` gets a `hold "Label"` step (a finger held 0.6 s).
   `announce.test` checks the tooltip, that the control is not pressed, and
   that the tooltip goes, on the web and natively.
 - `w.alert` is not added yet: role 27 is in place for an error banner.

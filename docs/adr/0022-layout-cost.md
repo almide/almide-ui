@@ -29,7 +29,7 @@ causes:
 
 ## Consequences
 - The gallery takes 3.1 ms a frame instead of 10.0 ms, and the pixels are
-  identical byte for byte. The layout, pixel, `ceangal test` and E2E
+  identical byte for byte. The layout, pixel, `almdui test` and E2E
   suites pass unchanged.
 - A `Map` keyed by id beats a list of lists: 3.1 ms against 3.9 ms, for
   220 bytes more wasm.
@@ -49,7 +49,7 @@ categories were written as fixed-width hex. They now use the line-break
 table's encoding, which `tools/packing.py` writes for every generator:
 - each row stores its distance from the previous one, so most numbers are
   one or two base-32 digits;
-- one decoder (`ceangal.packed.rows`) reads all four tables.
+- one decoder (`almide_ui.packed.rows`) reads all four tables.
 
 The strings shrink from 3.8 KB to 1.5 KB. The conversion was checked row
 by row, and the HarfBuzz, LineBreakTest and bidi suites pass. Every app is
