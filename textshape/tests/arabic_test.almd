@@ -1,5 +1,5 @@
 import fs
-import snaidhm.font as font
+import fontkit.font as font
 import self.arabic
 
 // HarfBuzz's glyphs for each line's words, right to left

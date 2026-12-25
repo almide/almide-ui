@@ -1,5 +1,5 @@
 import fs
-import snaidhm.font as font
+import fontkit.font as font
 import self.indic
 
 // HarfBuzz's glyphs for the line's words (tools/gen_shaping_cases.py):

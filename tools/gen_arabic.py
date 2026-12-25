@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate almide_ui/src/arabic_data.almd: the joining type of each character
+"""Generate textshape/src/arabic_data.almd: the joining type of each character
 of the Arabic blocks, from Unicode's ArabicShaping.txt (characters it does
 not list are transparent when they are marks or format characters, else
 non-joining).
@@ -15,7 +15,7 @@ from packing import FORMAT, literal, pack
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BLOCKS = [(0x0600, 0x06FF), (0x0750, 0x077F), (0x0860, 0x08FF), (0x200C, 0x200D)]
-# almide_ui.arabic's joining types
+# textshape.arabic's joining types
 TYPES = {"U": 0, "L": 1, "R": 2, "D": 3, "T": 4, "C": 5}
 # HarfBuzz's modifier combining marks (hamza above / below…)
 MCM = {0x0654, 0x0655, 0x0658, 0x06DC, 0x06E3, 0x06E7, 0x06E8, 0x08CA, 0x08CB, 0x08CD, 0x08CE, 0x08CF, 0x08D3, 0x08F3}
@@ -78,7 +78,7 @@ def main():
             else:
                 ccc.append([cp, cp, cls(cp)])
     text = render(rows, ccc)
-    dst = os.path.join(ROOT, "almide_ui", "src", "arabic_data.almd")
+    dst = os.path.join(ROOT, "textshape", "src", "arabic_data.almd")
     open(dst, "w").write(text)
     print(f"{os.path.relpath(dst, ROOT)}: {len(rows)} ranges")
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Record the Unicode Bidirectional Algorithm's display order for random
-short lines, as the expected results of almide_ui/src/bidi_test.almd
+short lines, as the expected results of textshape/tests/bidi_test.almd
 (tests/bidi/cases.txt). The oracle is python-bidi (the unicode-bidi crate).
 
 Usage (needs python-bidi):  python3 tools/gen_bidi_cases.py

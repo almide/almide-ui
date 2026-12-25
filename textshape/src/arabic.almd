@@ -10,8 +10,8 @@
 // has HarfBuzz's output for a list of words; arabic_test.almd checks this
 // module against it.
 
-import snaidhm.font as font
-import snaidhm.otl as otl
+import fontkit.font as font
+import fontkit.otl as otl
 import self.arabic_data as data
 import self.packed
 import self.bidi

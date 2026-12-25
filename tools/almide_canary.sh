@@ -30,12 +30,12 @@ step() { # step <name> <dir> <command…>
 }
 
 step "layout"     almide_ui "$almide" test src/layout_test.almd
-step "bidi"       almide_ui "$almide" test src/bidi_test.almd
-step "linebreak"  almide_ui "$almide" test src/linebreak_test.almd
+step "bidi"       textshape "$almide" test tests/bidi_test.almd
+step "linebreak"  textshape "$almide" test tests/linebreak_test.almd
 step "color"      almide_ui bash -c "'$almide' test src/color_test.almd --target wasm && '$almide' test src/color_test.almd"
-step "arabic"     almide_ui "$almide" test src/arabic_test.almd --target wasm
-step "indic"      almide_ui "$almide" test src/indic_test.almd --target wasm
-step "font"       snaidhm "$almide" test src/font_test.almd
+step "arabic"     textshape "$almide" test tests/arabic_test.almd --target wasm
+step "indic"      textshape "$almide" test tests/indic_test.almd --target wasm
+step "font"       fontkit "$almide" test tests/font_test.almd
 step "playground units" apps/playground bash -c "'$almide' test src/deflate_test.almd && '$almide' test src/zip_test.almd"
 step "cli check"  cli "$almide" check
 step "guide examples" . python3 tools/check_doc_examples.py

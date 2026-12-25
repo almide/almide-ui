@@ -1,0 +1,15 @@
+# Text shaping: bidi, line breaks, Arabic and Indic scripts
+[package]
+name = "textshape"
+version = "0.1.0"
+edition = "2026"
+
+[permissions]
+allow = []
+
+[permissions.test]
+allow = ["FS.read", "IO.stdout"]
+fs = { read = ["*"] }
+
+[dependencies]
+fontkit = { path = "../fontkit" }

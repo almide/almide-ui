@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Record what HarfBuzz makes of a list of Indic words with the bundled
-fonts, as the expected results of almide_ui/src/indic_test.almd
+fonts, as the expected results of textshape/tests/indic_test.almd
 (tests/shaping/indic.txt).
 
 Usage (needs uharfbuzz):  python3 tools/gen_shaping_cases.py

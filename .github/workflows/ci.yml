@@ -30,23 +30,23 @@ jobs:
         working-directory: almide_ui
         run: ../tools/almide test src/layout_test.almd
       - name: bidi levels and display order (tests/bidi/cases.txt, from unicode-bidi)
-        working-directory: almide_ui
-        run: ../tools/almide test src/bidi_test.almd
+        working-directory: textshape
+        run: ../tools/almide test tests/bidi_test.almd
       - name: line breaking matches Unicode's LineBreakTest.txt (tests/linebreak/cases.txt)
-        working-directory: almide_ui
-        run: ../tools/almide test src/linebreak_test.almd
+        working-directory: textshape
+        run: ../tools/almide test tests/linebreak_test.almd
       - name: colours match tinycolor2 (tests/absorb/color.txt), web and native
         working-directory: almide_ui
         run: ../tools/almide test src/color_test.almd --target wasm && ../tools/almide test src/color_test.almd
       - name: Arabic shaping matches HarfBuzz (tests/shaping/arabic.txt)
-        working-directory: almide_ui
-        run: ../tools/almide test src/arabic_test.almd --target wasm
+        working-directory: textshape
+        run: ../tools/almide test tests/arabic_test.almd --target wasm
       - name: font engine
-        working-directory: snaidhm
-        run: ../tools/almide test src/font_test.almd
+        working-directory: fontkit
+        run: ../tools/almide test tests/font_test.almd
       - name: Indic shaping matches HarfBuzz (tests/shaping/indic.txt)
-        working-directory: almide_ui
-        run: ../tools/almide test src/indic_test.almd --target wasm
+        working-directory: textshape
+        run: ../tools/almide test tests/indic_test.almd --target wasm
       - name: what hosts no longer decide (keys, other events' answers, accessibility flags, page texts, file bodies, the test runner)
         working-directory: almide_ui
         run: |

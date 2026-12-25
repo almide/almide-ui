@@ -4,6 +4,8 @@ version = "0.2.0"
 description = "UI framework for Almide (almdui): one ABI, every platform"
 
 [dependencies]
+textshape = { path = "../textshape" }
+fontkit = { path = "../fontkit" }
 snaidhm = { path = "../snaidhm" }
 
 [permissions]

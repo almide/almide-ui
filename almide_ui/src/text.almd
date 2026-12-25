@@ -1,7 +1,7 @@
 // Text: font loading, fallback, measurement and drawing.
 //
 // Fonts are bundled assets (assets/fonts, read through sys.asset_*) parsed
-// once by snaidhm.font. Each codepoint is drawn with the first font in the
+// once by fontkit.font. Each codepoint is drawn with the first font in the
 // style's fallback chain that has it (UI: ui → cjk → mono; code: mono →
 // cjk → ui), after the font for its script when it has one (Arabic, Hebrew,
 // Thai, the Indic scripts, symbols: loaded the first time a
@@ -16,16 +16,16 @@
 
 import ffi
 import snaidhm
-import snaidhm.font as font
-import snaidhm.otl as otl
-import snaidhm.colr as colr
+import fontkit.font as font
+import fontkit.otl as otl
+import fontkit.colr as colr
 import self.layout as lay
-import self.packed
+import textshape.packed
 import self.host.sys as sys
-import self.bidi
-import self.indic
-import self.arabic
-import self.linebreak as lb
+import textshape.bidi
+import textshape.indic
+import textshape.arabic
+import textshape.linebreak as lb
 import self.emoji_data as emoji
 
 // Sizes are layout.Size: a second record type with the same fields makes the

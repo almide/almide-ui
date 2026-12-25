@@ -1,0 +1,11 @@
+# Fonts read in Almide: TrueType, OpenType layout and colour layers. Draws nothing
+[package]
+name = "fontkit"
+version = "0.1.0"
+
+[permissions]
+allow = []
+
+[permissions.test]
+allow = ["FS.read", "IO.stdout"]
+fs = { read = ["*"] }

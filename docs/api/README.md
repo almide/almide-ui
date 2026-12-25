@@ -19,4 +19,4 @@ The guides are in [../guide](../guide/README.md).
 | [`almide_ui.color`](almide_ui.color.md) | colour strings, lighten / darken / mix, WCAG contrast | 21 |
 | [`snaidhm`](snaidhm.md) | the renderer: colours, frames, shapes, images | 20 |
 | [`snaidhm.vector`](snaidhm.vector.md) | vector paths: fill and stroke | 10 |
-| [`snaidhm.font`](snaidhm.font.md) | TrueType parsing and glyph rasterising | 11 |
+| [`fontkit.font`](fontkit.font.md) | TrueType parsing and glyph rasterising | 11 |

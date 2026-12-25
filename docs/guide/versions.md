@@ -31,7 +31,7 @@ that builds today is a **breaking change**:
 - the modules in the [API reference](../api/README.md): `almide_ui`,
   `almide_ui.view`, `almide_ui.widgets`, `almide_ui.editor`, `almide_ui.storage`,
   `almide_ui.http`, `almide_ui.text`, `almide_ui.syntax`, `almide_ui.color`,
-  `snaidhm`, `snaidhm.vector`, `snaidhm.font`;
+  `snaidhm`, `snaidhm.vector`, `fontkit.font`;
 - every key of [`almide-ui.toml`](almide-ui-toml.md);
 - the commands and options of [the CLI](cli.md), and the environment the
   build scripts read;

@@ -1,6 +1,6 @@
 """How the gen_*.py tools write ranges of code points into an Almide string
 (a string literal costs far less wasm than a list of tuples), read back by
-almide_ui/src/packed.almd.
+textshape/src/packed.almd.
 
 A table is rows of (first, last, values...), sorted and not overlapping. Each
 row is written as numbers: first minus the previous row's last (0 before the

@@ -7,7 +7,7 @@ _Fonts: shaping, measuring and drawing text._
 Text: font loading, fallback, measurement and drawing.
 
 Fonts are bundled assets (assets/fonts, read through sys.asset_*) parsed
-once by snaidhm.font. Each codepoint is drawn with the first font in the
+once by fontkit.font. Each codepoint is drawn with the first font in the
 style's fallback chain that has it (UI: ui → cjk → mono; code: mono →
 cjk → ui), after the font for its script when it has one (Arabic, Hebrew,
 Thai, the Indic scripts, symbols: loaded the first time a

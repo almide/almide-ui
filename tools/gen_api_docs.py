@@ -29,7 +29,7 @@ MODULES = [
     ("almide_ui.color", "almide_ui/src/color.almd", "colour strings, lighten / darken / mix, WCAG contrast"),
     ("snaidhm", "snaidhm/src/mod.almd", "the renderer: colours, frames, shapes, images"),
     ("snaidhm.vector", "snaidhm/src/vector.almd", "vector paths: fill and stroke"),
-    ("snaidhm.font", "snaidhm/src/font.almd", "TrueType parsing and glyph rasterising"),
+    ("fontkit.font", "fontkit/src/font.almd", "TrueType parsing and glyph rasterising"),
 ]
 
 SECTION = re.compile(r"^//\s*──\s*(.+?)\s*──")

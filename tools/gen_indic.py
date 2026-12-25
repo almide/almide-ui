@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate almide_ui/src/indic_data.almd: the shaping category and matra side
+"""Generate textshape/src/indic_data.almd: the shaping category and matra side
 of each character of the Indic scripts almide_ui shapes (Devanagari, Bengali,
 Gurmukhi, Gujarati, Tamil, Telugu, Kannada, Malayalam), from Unicode's IndicSyllabicCategory.txt and
 IndicPositionalCategory.txt.
@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BLOCKS = [(0x0900, 0x097F), (0x0980, 0x09FF), (0x0A00, 0x0A7F), (0x0A80, 0x0AFF), (0x0B80, 0x0BFF),
           (0x0C00, 0x0C7F), (0x0C80, 0x0CFF), (0x0D00, 0x0D7F)]
 
-# almide_ui.indic's categories
+# textshape.indic's categories
 X, C, V, N, H, M, SM, ZWNJ, ZWJ, PH, REPHA = range(11)
 SYLLABIC = {
     "Consonant": C, "Consonant_Dead": C, "Consonant_Placeholder": PH,
@@ -78,7 +78,7 @@ def main():
                 rows.append([cp, cp, cat, side])
     rows = [r for r in rows if r[2] != X]
     text = render(rows)
-    dst = os.path.join(ROOT, "almide_ui", "src", "indic_data.almd")
+    dst = os.path.join(ROOT, "textshape", "src", "indic_data.almd")
     open(dst, "w").write(text)
     print(f"{os.path.relpath(dst, ROOT)}: {len(rows)} ranges")
 
